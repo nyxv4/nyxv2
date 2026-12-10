@@ -1,6 +1,6 @@
 # NYX // RIVALS
 
-Rivals script — full feature set vendored from the kicia build (silent aim, aimbot, triggerbot, weapon mods, ESP suite, anti katana, auto weapon ban, auto queue/vote/respawn, subspace tripmines, loadouts, skyboxes, profiles), re-skinned to the dark/blue theme.
+Rivals script — Unnamed Enhancements (UE) build, self-contained with its own UI, config store and feature set.
 
 ## Load
 
@@ -10,5 +10,9 @@ loadstring(game:HttpGet('https://raw.githubusercontent.com/nyxv4/nyxv2/main/load
 
 ## Files
 
-- `loader.lua` — executor entrypoint, caches files to `nyxv2/` workspace folder
-- `src/kicia.lua` — the complete script (67k lines, self-contained: own UI lib, config store, features)
+- `loader.lua` — executor entrypoint, caches files to `nyxv2/` workspace folder, raises thread identity for UE's Plugin-capability calls
+- `src/ue.lua` — the complete script (self-contained VM build)
+
+## Requirements
+
+- Executor with `getgenv`, `loadstring`, `buffer`, `bit32`, file IO and `setthreadidentity` (UE needs Plugin-level capability)

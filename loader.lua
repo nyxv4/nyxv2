@@ -77,6 +77,8 @@ end
 local gspawn, gdelay = spawn, delay
 local cwrap, ccreate = coroutine.wrap, coroutine.create
 local tspawn, tdefer, tdelay = task.spawn, task.defer, task.delay
+local sti, si = setthreadidentity, setidentity
+local syn_sti = syn and syn.set_thread_identity
 local patched = pcall(function()
 	coroutine.wrap = function(f, ...) return cwrap(hoistIdentity(f), ...) end
 	coroutine.create = function(f, ...) return ccreate(hoistIdentity(f), ...) end
@@ -85,6 +87,14 @@ local patched = pcall(function()
 	task.delay = function(t, f, ...) return tdelay(t, hoistIdentity(f), ...) end
 	if gspawn then spawn = task.spawn end
 	if gdelay then delay = task.delay end
+	-- UE's interpreted code may call setthreadidentity itself - clamp any
+	-- lowering during boot so nothing drops back below Plugin capability
+	local function clampIdentity(fn)
+		return function(n) return fn(math.max(tonumber(n) or 0, 8)) end
+	end
+	if sti then setthreadidentity = clampIdentity(sti) end
+	if si then setidentity = clampIdentity(si) end
+	if syn_sti then syn.set_thread_identity = clampIdentity(syn_sti) end
 end)
 
 local function loadUE()
@@ -107,6 +117,9 @@ if patched then
 		task.spawn, task.defer, task.delay = tspawn, tdefer, tdelay
 		if gspawn then spawn = gspawn end
 		if gdelay then delay = gdelay end
+		if sti then setthreadidentity = sti end
+		if si then setidentity = si end
+		if syn_sti then syn.set_thread_identity = syn_sti end
 	end)
 end
 
