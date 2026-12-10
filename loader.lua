@@ -63,11 +63,22 @@ end)
 local env = getgenv and getgenv() or _G
 local ctl = env and env['Unnamed Enhancements - discord.gg/enhancements']
 local ueFailed = (not okUE)
-	or (type(ctl) == 'table' and ctl.error ~= nil)
-	or (type(ctl) == 'table' and ctl.stopped == true)
+	or (type(ctl) ~= 'table')
+	or ctl.error ~= nil
+	or ctl.stopped == true
 
 if ueFailed then
-	warn('[nyx] UE failed to boot (' .. tostring(errUE) .. ') - falling back to kicia')
+	local reason
+	if not okUE then
+		reason = tostring(errUE)
+	elseif type(ctl) ~= 'table' then
+		reason = 'no control table'
+	else
+		reason = tostring(ctl.error or 'stopped')
+	end
+	warn('[nyx] UE failed to boot (' .. reason .. ') [buffer=' ..
+		type(buffer) .. ' bit32=' .. type(bit32) ..
+		' loadstring=' .. type(loadstring) .. '] - falling back to kicia')
 	local okLib, lib = pcall(function()
 		return loadstring(downloadFile('nyxv2/src/uelib.lua'), 'nyx-uelib')()
 	end)
