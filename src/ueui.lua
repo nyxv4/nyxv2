@@ -103,6 +103,7 @@ end
 
 local function toColor3(v, fb)
 	if typeof(v) == "Color3" then return v end
+	if typeof(v) == "ColorSequence" then return v.Keypoints[1].Value end
 	if type(v) == "table" then
 		local r = v.Rgb or v
 		if type(r) == "table" and r[1] then
@@ -112,6 +113,10 @@ local function toColor3(v, fb)
 		if v.R then return Color3.new(v.R, v.G, v.B) end
 	end
 	return fb or Color3.fromRGB(162, 205, 255)
+end
+
+local function alphaOf(v)
+	if type(v) == "table" then return v.Alpha end
 end
 
 local function fromColor3(c3, alpha)
@@ -502,6 +507,7 @@ function Sec:AddDropdown(info)
 		Text = info.Label or "Dropdown",
 		Values = info.Options or info.Values or {},
 		Default = def or info.Default,
+		AllowNull = true,
 		Multi = info.Multi == true,
 		Searchable = info.Search == true or info.Searchable == true,
 		Disabled = info.Disabled,
@@ -535,6 +541,7 @@ function Sec:AddMultiDropdown(info)
 		Text = info.Label or "Dropdown",
 		Values = info.Options or info.Values or {},
 		Default = toMap(def) or toMap(info.Default),
+		AllowNull = true,
 		Multi = true,
 		Searchable = info.Search == true or info.Searchable == true,
 		Tooltip = info.Description or info.Tooltip,
@@ -604,7 +611,7 @@ function Sec:AddColor(info)
 	local menu = self._menu
 	local host = resolveRow(info.Row) or self._gb:AddLabel(info.Label or " ")
 	local stored = cfgGet(menu, info.Config)
-	local alpha = stored and stored.Alpha or (type(info.Default) == "table" and info.Default.Alpha)
+	local alpha = alphaOf(stored) or alphaOf(info.Default)
 	local opt = host:AddColorPicker(nextIdx("color"), {
 		Default = toColor3(stored or info.Default),
 		Title = info.Label or info.Title or "Color",
@@ -626,10 +633,10 @@ function Sec:AddColor(info)
 		cfgWatch(menu, info.Config, function(v)
 			if busy then return end
 			busy = true
-			pcall(function() opt:SetValueRGB(toColor3(v), v and v.Alpha) end)
+			pcall(function() opt:SetValueRGB(toColor3(v), alphaOf(v)) end)
 			busy = false
 		end)
-		if stored then pcall(function() opt:SetValueRGB(toColor3(stored), stored.Alpha) end) end
+		if stored then pcall(function() opt:SetValueRGB(toColor3(stored), alphaOf(stored)) end) end
 	end
 	local tPath = info.Transparency
 	if type(tPath) == "table" then
