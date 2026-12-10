@@ -56,4 +56,9 @@ end
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
 
+local okUI, ui = pcall(function()
+	return loadstring(downloadFile('nyxv2/src/ueui.lua'), 'nyx-ueui')()
+end)
+if okUI and ui then shared.NYX_UEUI = ui end
+
 loadstring(downloadFile('nyxv2/src/kicia.lua'), 'nyx-main')()
