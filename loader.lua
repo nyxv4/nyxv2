@@ -89,6 +89,13 @@ shared.NYX_DOWNLOAD = downloadFile
 
 if AutoLoad then
 	local stub = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/' .. Repo .. '/main/loader.lua", true))()'
+	-- queue_on_teleport: executor-native API, fires the stub on the next
+	-- place attach (in-game teleports); the rerun loader re-queues itself
+	local queue = queue_on_teleport or queueonteleport or
+		(syn and syn.queue_on_teleport) or
+		(fluxus and fluxus.queue_on_teleport)
+	if queue then pcall(queue, stub) end
+	-- autoexec folder stub: covers executors that re-attach on teleport
 	for _, dir in {'autoexec', 'auto-execute'} do
 		pcall(function()
 			if not isfolder(dir) then makefolder(dir) end
