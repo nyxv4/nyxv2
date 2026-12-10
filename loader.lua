@@ -8,6 +8,7 @@ local Hub = 'nyx'
 local Folder = 'nyxv2'
 local Repo = 'nyxv4/nyxv2'
 local CommitFile = Folder .. '/commit.txt'
+local AutoLoad = true -- writes an autoexec stub so the script re-injects on every new game
 
 --//=================================\\--
 --||      Re-execution guard         ||--
@@ -81,6 +82,20 @@ end
 
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
+
+--//=================================\\--
+--||           Auto load             ||--
+--\\=================================//--
+
+if AutoLoad then
+	local stub = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/' .. Repo .. '/main/loader.lua", true))()'
+	for _, dir in {'autoexec', 'auto-execute'} do
+		pcall(function()
+			if not isfolder(dir) then makefolder(dir) end
+			writefile(dir .. '/nyx.lua', stub)
+		end)
+	end
+end
 
 --//=================================\\--
 --||         Script Loader           ||--
