@@ -1,5 +1,27 @@
 repeat task.wait() until game:IsLoaded()
 
+--//=================================\\--
+--||   Variables you can customize    ||--
+--\\=================================//--
+
+local Hub = 'nyx'
+local Folder = 'nyxv2'
+local Repo = 'nyxv4/nyxv2'
+local CommitFile = Folder .. '/commit.txt'
+
+--//=================================\\--
+--||      Re-execution guard         ||--
+--\\=================================//--
+
+if getgenv().NyxExecuted then
+	return warn('[nyx] already executed')
+end
+getgenv().NyxExecuted = true
+
+--//=================================\\--
+--||      Filesystem helpers         ||--
+--\\=================================//--
+
 local isfile = isfile or function(file)
 	local suc, res = pcall(function() return readfile(file) end)
 	return suc and res ~= nil and res ~= ''
@@ -9,7 +31,7 @@ local delfile = delfile or function(file) writefile(file, '') end
 local function downloadFile(path, func)
 	if not isfile(path) then
 		local suc, res = pcall(function()
-			return game:HttpGet('https://raw.githubusercontent.com/nyxv4/nyxv2/'..readfile('nyxv2/commit.txt')..'/'..select(1, path:gsub('nyxv2/', ''))..'?x='..tostring(math.floor(tick() * 1000)), true)
+			return game:HttpGet('https://raw.githubusercontent.com/'..Repo..'/'..readfile(CommitFile)..'/'..select(1, path:gsub(Folder..'/', ''))..'?x='..tostring(math.floor(tick() * 1000)), true)
 		end)
 		if not suc or res == '404: Not Found' then
 			error(res)
@@ -32,29 +54,37 @@ local function wipeFolder(path)
 	end
 end
 
-for _, folder in {'nyxv2', 'nyxv2/src', 'nyxv2/profiles'} do
+--//=================================\\--
+--||          Update check           ||--
+--\\=================================//--
+
+for _, folder in {Folder, Folder..'/src', Folder..'/profiles'} do
 	if not isfolder(folder) then makefolder(folder) end
 end
 
-if not isfile('nyxv2/commit.txt') then
-	writefile('nyxv2/commit.txt', 'main')
+if not isfile(CommitFile) then
+	writefile(CommitFile, 'main')
 end
 
-wipeFolder('nyxv2')
-wipeFolder('nyxv2/src')
+wipeFolder(Folder)
+wipeFolder(Folder..'/src')
 
-local commit = readfile('nyxv2/commit.txt')
+local commit = readfile(CommitFile)
 local _, latestCommit = pcall(function()
-	local res = game:HttpGet('https://api.github.com/repos/nyxv4/nyxv2/commits/main?x='..tostring(math.floor(tick() * 1000)), true)
+	local res = game:HttpGet('https://api.github.com/repos/'..Repo..'/commits/main?x='..tostring(math.floor(tick() * 1000)), true)
 	return game:GetService('HttpService'):JSONDecode(res).sha
 end)
 if type(latestCommit) == 'string' and #latestCommit == 40 then
 	commit = latestCommit
-	writefile('nyxv2/commit.txt', commit)
+	writefile(CommitFile, commit)
 end
 
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
+
+--//=================================\\--
+--||         Script Loader           ||--
+--\\=================================//--
 
 local identityFn = getthreadidentity or getidentity
 local setIdentity = setthreadidentity or setidentity or
@@ -64,7 +94,7 @@ if setIdentity then pcall(setIdentity, 8) end
 
 local function loadUE()
 	return pcall(function()
-		loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
+		loadstring(downloadFile(Folder..'/src/ue.lua'), 'nyx-ue')()
 	end)
 end
 
@@ -72,7 +102,7 @@ local okUE, errUE = loadUE()
 if not okUE then
 	-- a truncated/corrupt cached download survives forever otherwise -
 	-- drop it and refetch once before giving up on UE
-	pcall(function() delfile('nyxv2/src/ue.lua') end)
+	pcall(function() delfile(Folder..'/src/ue.lua') end)
 	okUE, errUE = loadUE()
 end
 
@@ -99,8 +129,8 @@ if ueFailed then
 		'] - falling back to kicia')
 	for _, m in {'uelib', 'uetheme', 'uesave', 'ueui'} do
 		pcall(function()
-			shared['NYX_' .. m:upper()] = loadstring(downloadFile('nyxv2/src/' .. m .. '.lua'), 'nyx-' .. m)()
+			shared['NYX_' .. m:upper()] = loadstring(downloadFile(Folder..'/src/' .. m .. '.lua'), 'nyx-' .. m)()
 		end)
 	end
-	loadstring(downloadFile('nyxv2/src/kicia.lua'), 'nyx-main')()
+	loadstring(downloadFile(Folder..'/src/kicia.lua'), 'nyx-main')()
 end
