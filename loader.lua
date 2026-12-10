@@ -56,6 +56,14 @@ end
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
 
+-- UE's VM touches Instance with Plugin-level capability - executors that
+-- run loadstring chunks at a lower identity kill it with "lacking
+-- capability Plugin". best-effort raise before booting.
+local identityFn = getthreadidentity or getidentity
+local setIdentity = setthreadidentity or setidentity or
+	(syn and syn.set_thread_identity)
+if setIdentity then pcall(setIdentity, 8) end
+
 local function loadUE()
 	return pcall(function()
 		loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
@@ -88,7 +96,9 @@ if ueFailed then
 	end
 	warn('[nyx] UE failed to boot (' .. reason .. ') [buffer=' ..
 		type(buffer) .. ' bit32=' .. type(bit32) ..
-		' loadstring=' .. type(loadstring) .. '] - falling back to kicia')
+		' loadstring=' .. type(loadstring) ..
+		' ident=' .. tostring(identityFn and select(2, pcall(identityFn)) or '?') ..
+		'] - falling back to kicia')
 	local okLib, lib = pcall(function()
 		return loadstring(downloadFile('nyxv2/src/uelib.lua'), 'nyx-uelib')()
 	end)

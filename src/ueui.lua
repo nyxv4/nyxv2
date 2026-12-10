@@ -278,7 +278,23 @@ local Tab = {} Tab.__index = permissiveIndex(Tab)
 local Sec = {} Sec.__index = permissiveIndex(Sec)
 local Grp = setmetatable({}, { __index = Sec }) Grp.__index = permissiveIndex(Grp, Sec)
 
+-- a section whose backing groupbox never materialized still has to be
+-- addable - dead opt stand-ins keep builders alive instead of
+-- nil-indexing _gb inside every Sec method
+local function deadOpt()
+	return setmetatable({ Value = nil, Mode = "Toggle", Transparency = 0 }, {
+		__index = function() return function() end end,
+	})
+end
+local function deadGb()
+	return setmetatable({}, { __index = function() return function() return deadOpt() end end })
+end
+
 local function newSec(menu, gb)
+	if gb == nil then
+		warn("[nyx-ueui] section created without a groupbox - controls will be dead")
+		gb = deadGb()
+	end
 	return setmetatable({ _menu = menu, _gb = gb, _subTabs = {} }, Sec)
 end
 
@@ -464,9 +480,12 @@ end
 
 function Tab:AddSection(info)
 	info = info or {}
-	local lin = self:_linTab()
 	local title = info.Title or info.Label or " "
-	local gb = (info.Side == "right") and lin:AddRightGroupbox(title) or lin:AddLeftGroupbox(title)
+	local ok, gb = pcall(function()
+		local lin = self:_linTab()
+		return (info.Side == "right") and lin:AddRightGroupbox(title) or lin:AddLeftGroupbox(title)
+	end)
+	if not ok then gb = nil end
 	return newSec(self._menu, gb)
 end
 
@@ -499,14 +518,20 @@ function Tab:AddTab(info)
 	end
 	local label = info.Label or info.Title or "Sub"
 	local sub = setmetatable({ _menu = self._menu, _label = label, _subTabs = {} }, Tab)
-	sub._linL = self._lbox:AddTab(label)
-	sub._linR = self._rbox:AddTab(label)
-	pairShow(sub._linL, sub._linR)
-	pairShow(sub._linR, sub._linL)
-	local origL = sub._linL.Show
-	function sub._linL:Show()
-		origL(self)
-		pcall(function() sub:_fireFirstOpen() end)
+	-- a failed tabbox AddTab leaves _linL/_linR nil - sections on this sub
+	-- then degrade to dead groupboxes instead of killing the builder
+	local okL, l = pcall(function() return self._lbox:AddTab(label) end)
+	local okR, r = pcall(function() return self._rbox:AddTab(label) end)
+	sub._linL = okL and l or nil
+	sub._linR = okR and r or nil
+	if sub._linL and sub._linR then
+		pairShow(sub._linL, sub._linR)
+		pairShow(sub._linR, sub._linL)
+		local origL = sub._linL.Show
+		function sub._linL:Show()
+			origL(self)
+			pcall(function() sub:_fireFirstOpen() end)
+		end
 	end
 	table.insert(self._subTabs, sub)
 	return sub
@@ -517,16 +542,19 @@ local function subSec(sub, info)
 	info = info or {}
 	local gb = (info.Side == "right") and sub._linR or sub._linL
 	local s = newSec(sub._menu, gb)
-	if info.Title then gb:AddLabel(tostring(info.Title)) end
+	if gb and info.Title then pcall(function() gb:AddLabel(tostring(info.Title)) end) end
 	return s
 end
 
 function Tab:AddPage(info, buildFn)
 	info = info or {}
-	local gb = self:_linTab():AddLeftGroupbox(info.Title or "Page")
+	local ok, gb = pcall(function()
+		return self:_linTab():AddLeftGroupbox(info.Title or "Page")
+	end)
+	if not ok then gb = nil end
 	local sec = newSec(self._menu, gb)
 	if buildFn then pcall(buildFn, sec) end
-	if info.ActionText then
+	if info.ActionText and gb then
 		gb:AddButton({
 			Text = info.ActionText,
 			Func = function() if info.OnAction then info.OnAction() end end,
@@ -941,10 +969,13 @@ function Grid:AddSection(info)
 		if info.Title then gb:AddLabel(tostring(info.Title)) end
 		return s
 	end
-	local lin = tab:_linTab()
-	local gb = (side == "right")
-		and lin:AddRightGroupbox(info.Title or " ")
-		or lin:AddLeftGroupbox(info.Title or " ")
+	local ok, gb = pcall(function()
+		local lin = tab:_linTab()
+		return (side == "right")
+			and lin:AddRightGroupbox(info.Title or " ")
+			or lin:AddLeftGroupbox(info.Title or " ")
+	end)
+	if not ok then gb = nil end
 	return newSec(self._menu, gb)
 end
 
