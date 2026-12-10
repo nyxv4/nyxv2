@@ -56,23 +56,36 @@ end
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
 
-local okLib, lib = pcall(function()
-	return loadstring(downloadFile('nyxv2/src/uelib.lua'), 'nyx-uelib')()
+local okUE = pcall(function()
+	loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
 end)
-if okLib and lib then
-	shared.NYX_UELIB = lib
-	local okT, th = pcall(function()
-		return loadstring(downloadFile('nyxv2/src/uetheme.lua'), 'nyx-uetheme')()
-	end)
-	if okT and th then shared.NYX_UETHEME = th end
-	local okS, sv = pcall(function()
-		return loadstring(downloadFile('nyxv2/src/uesave.lua'), 'nyx-uesave')()
-	end)
-	if okS and sv then shared.NYX_UESAVE = sv end
-	local okUI, ui = pcall(function()
-		return loadstring(downloadFile('nyxv2/src/ueui.lua'), 'nyx-ueui')()
-	end)
-	if okUI and ui then shared.NYX_UEUI = ui end
-end
 
-loadstring(downloadFile('nyxv2/src/kicia.lua'), 'nyx-main')()
+local env = getgenv and getgenv() or _G
+local ctl = env and env['Unnamed Enhancements - discord.gg/enhancements']
+local ueFailed = (not okUE)
+	or (type(ctl) == 'table' and ctl.error ~= nil)
+	or (type(ctl) == 'table' and ctl.stopped == true)
+
+if ueFailed then
+	warn('[nyx] UE failed to boot - falling back to kicia')
+	local okLib, lib = pcall(function()
+		return loadstring(downloadFile('nyxv2/src/uelib.lua'), 'nyx-uelib')()
+	end)
+	if okLib and lib then
+		shared.NYX_UELIB = lib
+		local okT, th = pcall(function()
+			return loadstring(downloadFile('nyxv2/src/uetheme.lua'), 'nyx-uetheme')()
+		end)
+		if okT and th then shared.NYX_UETHEME = th end
+		local okS, sv = pcall(function()
+			return loadstring(downloadFile('nyxv2/src/uesave.lua'), 'nyx-uesave')()
+		end)
+		if okS and sv then shared.NYX_UESAVE = sv end
+		local okUI, ui = pcall(function()
+			return loadstring(downloadFile('nyxv2/src/ueui.lua'), 'nyx-ueui')()
+		end)
+		if okUI and ui then shared.NYX_UEUI = ui end
+	end
+
+	loadstring(downloadFile('nyxv2/src/kicia.lua'), 'nyx-main')()
+end
