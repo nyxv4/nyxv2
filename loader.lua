@@ -125,31 +125,45 @@ if sti then patched = patched + (trySet(env0, 'setthreadidentity', clampIdentity
 if si then patched = patched + (trySet(env0, 'setidentity', clampIdentity(si)) and 1 or 0) end
 if syn_sti then patched = patched + (trySet(syn, 'set_thread_identity', clampIdentity(syn_sti)) and 1 or 0) end
 
+-- 'Instance' is a PluginSecurity-tagged class userdata: once a game's
+-- sandboxed function strips executor caps mid-boot, EVERY later index on
+-- it dies with "lacking capability Plugin". Replace it with a plain
+-- table whose members were bound while caps were still good - indexing a
+-- table runs no capability check at all.
+local function installInstanceProxy()
+	local real = Instance
+	if real == nil then return false, 0 end
+	local bound = {}
+	for _, m in {'new', 'fromExisting', 'fromExistingAsync'} do
+		local ok, v = pcall(function() return real[m] end)
+		if ok then bound[m] = v end
+	end
+	if bound.new == nil then return false, 0 end
+	local proxy = setmetatable({}, {
+		__index = function(_, k)
+			local ok, v = pcall(function() return real[k] end)
+			return ok and v or bound[k]
+		end,
+		__newindex = function() end,
+		__metatable = false,
+	})
+	for k, v in pairs(bound) do proxy[k] = v end
+	local touched = 0
+	for _, env in {getrenv and getrenv(), getgenv and getgenv(), env0, _G} do
+		if type(env) == 'table' and pcall(rawset, env, 'Instance', proxy)
+			and rawget(env, 'Instance') == proxy then
+			touched = touched + 1
+		end
+	end
+	return touched > 0, touched
+end
+
+local proxyOk, proxyEnvs = installInstanceProxy()
+
 local function loadUE()
 	return pcall(function()
 		local fn = assert(loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue'))
-		local pin = setters[1]
-		if debug and debug.sethook and pin then
-			-- re-pin identity whenever a called frame returns: calling into
-			-- the game's sandboxed functions strips executor thread caps and
-			-- some executors never restore them - the VM's next Instance
-			-- access then dies with "lacking capability Plugin"
-			local target = bestIdent or 8
-			local busy = false
-			pcall(debug.sethook, function()
-				-- executors that re-fire the hook for calls made inside it
-				-- recurse forever without this guard (frozen client)
-				if busy then return end
-				busy = true
-				pcall(pin, target)
-				busy = false
-			end, 'r')
-			local ok2, err2 = pcall(fn)
-			pcall(debug.sethook)
-			assert(ok2, err2)
-		else
-			fn()
-		end
+		fn()
 	end)
 end
 
@@ -192,5 +206,6 @@ if ueFailed then
 		' loadstring=' .. type(loadstring) ..
 		' ident=' .. tostring(identityFn and select(2, pcall(identityFn)) or '?') ..
 		' probe=' .. tostring(bestIdent) ..
+		' iproxy=' .. tostring(proxyEnvs) ..
 		' thr_patch=' .. tostring(patched) .. ']')
 end
