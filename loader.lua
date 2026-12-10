@@ -95,11 +95,13 @@ if AutoLoad then
 		(syn and syn.queue_on_teleport) or
 		(fluxus and fluxus.queue_on_teleport)
 	if queue then pcall(queue, stub) end
-	-- autoexec folder stub: covers executors that re-attach on teleport
+	-- autoexec folder stubs: cover executors watching a workspace folder
+	-- (both spellings, both extensions - some only glob *.luau)
 	for _, dir in {'autoexec', 'auto-execute'} do
 		pcall(function()
 			if not isfolder(dir) then makefolder(dir) end
 			writefile(dir .. '/nyx.lua', stub)
+			writefile(dir .. '/nyx.luau', stub)
 		end)
 	end
 end
