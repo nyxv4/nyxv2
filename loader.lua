@@ -56,9 +56,19 @@ end
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
 
-local okUE, errUE = pcall(function()
-	loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
-end)
+local function loadUE()
+	return pcall(function()
+		loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
+	end)
+end
+
+local okUE, errUE = loadUE()
+if not okUE then
+	-- a truncated/corrupt cached download survives forever otherwise -
+	-- drop it and refetch once before giving up on UE
+	pcall(function() delfile('nyxv2/src/ue.lua') end)
+	okUE, errUE = loadUE()
+end
 
 local env = getgenv and getgenv() or _G
 local ctl = env and env['Unnamed Enhancements - discord.gg/enhancements']
