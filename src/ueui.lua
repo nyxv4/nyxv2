@@ -805,6 +805,57 @@ end
 
 function Tab:Dialog(info, b) return self._menu:Dialog(info, b) end
 
+-- ---------- Grid (kicia tab content container) ----------
+
+local Grid = setmetatable({}, { __index = function(_, k)
+	if k == "Value" then return nil end
+	return function() return noopObj() end
+end })
+Grid.__index = Grid
+
+function Tab:Grid(info)
+	if self._grid then return self._grid end
+	local g = setmetatable({
+		_menu = self._menu,
+		_tab = self,
+		_cols = (info and info.Columns) or 2,
+	}, Grid)
+	self._grid = g
+	return g
+end
+
+function Grid:AddSection(info)
+	info = info or {}
+	local side = info.Side or "left"
+	if self._cols == 1 and side ~= "right" then side = "left" end
+	local tab = self._tab
+	if tab._linL then
+		local gb = (side == "right") and tab._linR or tab._linL
+		local s = newSec(self._menu, gb)
+		if info.Title then gb:AddLabel(tostring(info.Title)) end
+		return s
+	end
+	local lin = tab:_linTab()
+	local gb = (side == "right")
+		and lin:AddRightGroupbox(info.Title or " ")
+		or lin:AddLeftGroupbox(info.Title or " ")
+	return newSec(self._menu, gb)
+end
+
+function Grid:AddMultiSection(info)
+	info = info or {}
+	local titles = info.Titles or {}
+	local side = info.Side or "left"
+	return self:AddSection({ Title = titles[1], Side = side }),
+		self:AddSection({ Title = titles[2], Side = side })
+end
+
+function Grid:AddPage(info, b) return self._tab:AddPage(info, b) end
+function Grid:Dialog(info, b) return self._menu:Dialog(info, b) end
+function Grid:AddTab() return noopObj() end
+function Grid:Realize() end
+function Grid:Open() end
+
 function Tab:Show()
 	if self._linL then
 		pcall(function() self._linL:Show() end)
