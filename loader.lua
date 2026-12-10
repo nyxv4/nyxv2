@@ -62,42 +62,6 @@ local setIdentity = setthreadidentity or setidentity or
 	(syn and syn.set_thread_identity)
 if setIdentity then pcall(setIdentity, 8) end
 
--- 'Instance' is a PluginSecurity-tagged class userdata: once a game's
--- sandboxed function strips executor caps mid-boot, EVERY later index on
--- it dies with "lacking capability Plugin". Replace it with a plain
--- table whose members were bound while caps were still good - indexing a
--- table runs no capability check at all.
-local function installInstanceProxy()
-	local real = Instance
-	if real == nil then return 0 end
-	local bound = {}
-	for _, m in {'new', 'fromExisting', 'fromExistingAsync'} do
-		local ok, v = pcall(function() return real[m] end)
-		if ok then bound[m] = v end
-	end
-	if bound.new == nil then return 0 end
-	local proxy = setmetatable({}, {
-		__index = function(_, k)
-			local ok, v = pcall(function() return real[k] end)
-			return ok and v or bound[k]
-		end,
-		__newindex = function() end,
-		__metatable = false,
-	})
-	for k, v in pairs(bound) do proxy[k] = v end
-	local touched = 0
-	for _, env in {getrenv and getrenv(), getgenv and getgenv(),
-		getfenv and getfenv(0), _G} do
-		if type(env) == 'table' and pcall(rawset, env, 'Instance', proxy)
-			and rawget(env, 'Instance') == proxy then
-			touched = touched + 1
-		end
-	end
-	return touched
-end
-
-local proxyEnvs = installInstanceProxy()
-
 local function loadUE()
 	return pcall(function()
 		loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
@@ -132,5 +96,11 @@ if ueFailed then
 		type(buffer) .. ' bit32=' .. type(bit32) ..
 		' loadstring=' .. type(loadstring) ..
 		' ident=' .. tostring(identityFn and select(2, pcall(identityFn)) or '?') ..
-		' iproxy=' .. tostring(proxyEnvs) .. ']')
+		'] - falling back to kicia')
+	for _, m in {'uelib', 'uetheme', 'uesave', 'ueui'} do
+		pcall(function()
+			shared['NYX_' .. m:upper()] = loadstring(downloadFile('nyxv2/src/' .. m .. '.lua'), 'nyx-' .. m)()
+		end)
+	end
+	loadstring(downloadFile('nyxv2/src/kicia.lua'), 'nyx-main')()
 end
