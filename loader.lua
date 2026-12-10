@@ -88,8 +88,9 @@ setIdentity(bestIdent or 8)
 -- every executor - UE's VM runs on such threads, so wrap the factories
 -- during boot and re-raise inside each new thread.
 local function hoistIdentity(f)
+	local pin = setters[1]
 	return function(...)
-		setIdentity(bestIdent or 8)
+		if pin then pcall(pin, bestIdent or 8) end
 		return f(...)
 	end
 end
@@ -127,16 +128,21 @@ if syn_sti then patched = patched + (trySet(syn, 'set_thread_identity', clampIde
 local function loadUE()
 	return pcall(function()
 		local fn = assert(loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue'))
-		if debug and debug.sethook then
+		local pin = setters[1]
+		if debug and debug.sethook and pin then
 			-- re-pin identity whenever a called frame returns: calling into
 			-- the game's sandboxed functions strips executor thread caps and
 			-- some executors never restore them - the VM's next Instance
 			-- access then dies with "lacking capability Plugin"
 			local target = bestIdent or 8
+			local busy = false
 			pcall(debug.sethook, function()
-				-- unconditional: getthreadidentity can report the set value
-				-- rather than real caps, so a ~= check could skip the repair
-				setIdentity(target)
+				-- executors that re-fire the hook for calls made inside it
+				-- recurse forever without this guard (frozen client)
+				if busy then return end
+				busy = true
+				pcall(pin, target)
+				busy = false
 			end, 'r')
 			local ok2, err2 = pcall(fn)
 			pcall(debug.sethook)
