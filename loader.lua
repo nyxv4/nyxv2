@@ -64,6 +64,29 @@ local setIdentity = setthreadidentity or setidentity or
 	(syn and syn.set_thread_identity)
 if setIdentity then pcall(setIdentity, 8) end
 
+-- Threads spawned via coroutine/task don't inherit a raised identity on
+-- every executor - UE's VM runs on such threads, so wrap the factories
+-- during boot and re-raise inside each new thread.
+local function hoistIdentity(f)
+	return function(...)
+		if setIdentity then pcall(setIdentity, 8) end
+		return f(...)
+	end
+end
+
+local gspawn, gdelay = spawn, delay
+local cwrap, ccreate = coroutine.wrap, coroutine.create
+local tspawn, tdefer, tdelay = task.spawn, task.defer, task.delay
+local patched = pcall(function()
+	coroutine.wrap = function(f, ...) return cwrap(hoistIdentity(f), ...) end
+	coroutine.create = function(f, ...) return ccreate(hoistIdentity(f), ...) end
+	task.spawn = function(f, ...) return tspawn(hoistIdentity(f), ...) end
+	task.defer = function(f, ...) return tdefer(hoistIdentity(f), ...) end
+	task.delay = function(t, f, ...) return tdelay(t, hoistIdentity(f), ...) end
+	if gspawn then spawn = task.spawn end
+	if gdelay then delay = task.delay end
+end)
+
 local function loadUE()
 	return pcall(function()
 		loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
@@ -76,6 +99,15 @@ if not okUE then
 	-- drop it and refetch once before giving up on UE
 	pcall(function() delfile('nyxv2/src/ue.lua') end)
 	okUE, errUE = loadUE()
+end
+
+if patched then
+	pcall(function()
+		coroutine.wrap, coroutine.create = cwrap, ccreate
+		task.spawn, task.defer, task.delay = tspawn, tdefer, tdelay
+		if gspawn then spawn = gspawn end
+		if gdelay then delay = gdelay end
+	end)
 end
 
 local env = getgenv and getgenv() or _G
@@ -98,25 +130,5 @@ if ueFailed then
 		type(buffer) .. ' bit32=' .. type(bit32) ..
 		' loadstring=' .. type(loadstring) ..
 		' ident=' .. tostring(identityFn and select(2, pcall(identityFn)) or '?') ..
-		'] - falling back to kicia')
-	local okLib, lib = pcall(function()
-		return loadstring(downloadFile('nyxv2/src/uelib.lua'), 'nyx-uelib')()
-	end)
-	if okLib and lib then
-		shared.NYX_UELIB = lib
-		local okT, th = pcall(function()
-			return loadstring(downloadFile('nyxv2/src/uetheme.lua'), 'nyx-uetheme')()
-		end)
-		if okT and th then shared.NYX_UETHEME = th end
-		local okS, sv = pcall(function()
-			return loadstring(downloadFile('nyxv2/src/uesave.lua'), 'nyx-uesave')()
-		end)
-		if okS and sv then shared.NYX_UESAVE = sv end
-		local okUI, ui = pcall(function()
-			return loadstring(downloadFile('nyxv2/src/ueui.lua'), 'nyx-ueui')()
-		end)
-		if okUI and ui then shared.NYX_UEUI = ui end
-	end
-
-	loadstring(downloadFile('nyxv2/src/kicia.lua'), 'nyx-main')()
+		' thr_patch=' .. tostring(patched) .. ']')
 end
