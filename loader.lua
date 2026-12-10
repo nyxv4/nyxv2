@@ -86,7 +86,6 @@ shared.NYX_DOWNLOAD = downloadFile
 --||         Script Loader           ||--
 --\\=================================//--
 
-local identityFn = getthreadidentity or getidentity
 local setIdentity = setthreadidentity or setidentity or
 	setthreadcontext or set_thread_identity or
 	(syn and syn.set_thread_identity)
@@ -101,36 +100,11 @@ end
 local okUE, errUE = loadUE()
 if not okUE then
 	-- a truncated/corrupt cached download survives forever otherwise -
-	-- drop it and refetch once before giving up on UE
+	-- drop it and refetch once before giving up
 	pcall(function() delfile(Folder..'/src/ue.lua') end)
 	okUE, errUE = loadUE()
 end
 
-local env = getgenv and getgenv() or _G
-local ctl = env and env['Unnamed Enhancements - discord.gg/enhancements']
-local ueFailed = (not okUE)
-	or (type(ctl) ~= 'table')
-	or ctl.error ~= nil
-	or ctl.stopped == true
-
-if ueFailed then
-	local reason
-	if not okUE then
-		reason = tostring(errUE)
-	elseif type(ctl) ~= 'table' then
-		reason = 'no control table'
-	else
-		reason = tostring(ctl.error or 'stopped')
-	end
-	warn('[nyx] UE failed to boot (' .. reason .. ') [buffer=' ..
-		type(buffer) .. ' bit32=' .. type(bit32) ..
-		' loadstring=' .. type(loadstring) ..
-		' ident=' .. tostring(identityFn and select(2, pcall(identityFn)) or '?') ..
-		'] - falling back to kicia')
-	for _, m in {'uelib', 'uetheme', 'uesave', 'ueui'} do
-		pcall(function()
-			shared['NYX_' .. m:upper()] = loadstring(downloadFile(Folder..'/src/' .. m .. '.lua'), 'nyx-' .. m)()
-		end)
-	end
-	loadstring(downloadFile(Folder..'/src/kicia.lua'), 'nyx-main')()
+if not okUE then
+	warn('[nyx] failed to boot: ' .. tostring(errUE))
 end
