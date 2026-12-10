@@ -8,6 +8,34 @@
 --!nocheck
 --!native
 
+-- capability workaround: the 'Instance' class userdata is PluginSecurity-tagged.
+-- executors that strip thread caps after sandboxed game calls make every later
+-- index/call on it fail. This file-scope shadow re-raises identity on each
+-- member call so the checks pass regardless of thread cap state.
+local _nyxSetId = setthreadidentity or setidentity or setthreadcontext or set_thread_identity or (syn and syn.set_thread_identity)
+local _nyxRaise = _nyxSetId and function() pcall(_nyxSetId, 8) end or function() end
+local _nyxRealInstance = Instance
+local function _nyxWrapFn(f)
+	return type(f) == 'function' and function(...)
+		_nyxRaise()
+		return f(...)
+	end or f
+end
+local Instance = _nyxRealInstance
+if _nyxRealInstance ~= nil then
+	Instance = setmetatable({
+		new = _nyxWrapFn(_nyxRealInstance.new),
+		fromExisting = _nyxWrapFn(_nyxRealInstance.fromExisting),
+		fromExistingAsync = _nyxWrapFn(_nyxRealInstance.fromExistingAsync),
+	}, {
+		__index = function(_, k)
+			local ok, v = pcall(function() return _nyxRealInstance[k] end)
+			return ok and v or nil
+		end,
+		__metatable = false,
+	})
+end
+
 local arguments = table.pack(...)
 local sharedEnv = getgenv and getgenv() or _G
 local previous = rawget(sharedEnv, 'Unnamed Enhancements - discord.gg/enhancements')
@@ -4011,7 +4039,12 @@ function Native.drawing(captures)
                     Monospace = 3,
                 },
             }
-            local value013 = getrenv()
+            local value013 = (function(env)
+                local copy = {}
+                for k, v in pairs(env) do copy[k] = v end
+                copy.Instance = Instance
+                return copy
+            end)(getrenv())
             local value014 = value013.math.pi
             local value015 = value013.math.huge
             local value016 = cloneFunctionRef[3][cloneFunctionRef[2] ](value013.assert)
