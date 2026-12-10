@@ -1230,6 +1230,7 @@ function Menu:_newSubTab(parentTab, info)
 		parentTab._activeSub = sub
 	end
 	btn.MouseButton1Click:Connect(function() sub:Select() end)
+	if #parentTab._subTabs == 1 then sub:Select() end
 	return sub
 end
 
