@@ -142,19 +142,56 @@ local function mapMode(m)
 	return m or "Toggle"
 end
 
--- resolve a kicia "Row" host to the underlying Linoria object
+-- resolve a kicia "Row" host to the underlying Linoria object.
+-- adapter controls unwrap via ._lin first - their permissive __index
+-- would otherwise fake an AddColorPicker and the real element never
+-- gets reached
 local function resolveRow(r)
 	while type(r) == "table" do
-		if r.AddColorPicker or r.AddKeyPicker then return r end
-		r = r.Row or r._lin
+		if r._lin then r = r._lin
+		elseif r.AddColorPicker or r.AddKeyPicker then return r
+		else r = r.Row
+		end
 	end
 	return nil
 end
 
 -- ---------- control wrapper ----------
 
+-- proxy that forwards real methods to the Linoria element and no-ops
+-- the rest - kicia calls Row:SetTooltip / Popup:SetOpen etc on surfaces
+-- Linoria doesn't implement
+local function ctlProxy(menu, opt, extra)
+	return setmetatable({ _menu = menu, _lin = opt, _noop = true }, { __index = function(t, k)
+		if extra and extra[k] then return extra[k] end
+		local v = opt[k]
+		if v ~= nil then
+			if type(v) == "function" then
+				return function(_, ...) return v(opt, ...) end
+			end
+			return v
+		end
+		return function() return t end
+	end })
+end
+
 local function wrapCtl(menu, opt)
-	local c = { _menu = menu, _lin = opt, Row = opt, Visible = true }
+	local c = {
+		_menu = menu, _lin = opt, Visible = true,
+		Row = ctlProxy(menu, opt),
+		Popup = ctlProxy(menu, opt, {
+			SetOpen = function(p, v)
+				pcall(function()
+					if v == false or v == nil then
+						if opt.CloseDropdown then opt:CloseDropdown() end
+					elseif opt.OpenDropdown then
+						opt:OpenDropdown()
+					end
+				end)
+				return p
+			end,
+		}),
+	}
 	function c:Set(v) pcall(function() opt:SetValue(v) end) return self end
 	function c:SetValue(v) pcall(function() opt:SetValue(v) end) return self end
 	function c:SetVisible(v)
@@ -184,6 +221,10 @@ local function wrapCtl(menu, opt)
 		return self
 	end
 	function c:SetText(t) return self:SetLabel(t) end
+	function c:SetOptions(vals)
+		pcall(function() if opt.SetValues then opt:SetValues(vals) end end)
+		return self
+	end
 	function c:AddButton(i)
 		if opt.AddButton then
 			return wrapCtl(self._menu, opt:AddButton({
@@ -199,7 +240,13 @@ local function wrapCtl(menu, opt)
 		if k == "Value" then return opt.Value end
 		if k == "Mode" then return opt.Mode end
 		if k == "Transparency" then return opt.Transparency end
-		local f = function() return t end
+		local f
+		if type(k) == "string" and (k:sub(1, 1) == "_" or k:sub(1, 3) == "Get"
+			or k:sub(1, 2) == "Is" or k:sub(1, 3) == "Has") then
+			f = function() return nil end
+		else
+			f = function() return t end
+		end
 		rawset(t, k, f)
 		return f
 	end })
@@ -207,10 +254,29 @@ end
 
 -- ---------- classes ----------
 
-local Menu = {} Menu.__index = Menu
-local Tab = {} Tab.__index = Tab
-local Sec = {} Sec.__index = Sec
-local Grp = setmetatable({}, { __index = Sec }) Grp.__index = Grp
+-- permissive fallback for methods kicia asks that the adapter doesn't
+-- model: Set*/Add*/misc return self (chainable no-op), Get*/Is*/Has*/
+-- underscored return nil so conditionals behave
+local function permissiveIndex(primary, fallback)
+	return function(self, k)
+		local v = primary[k]
+		if v == nil and fallback then v = fallback[k] end
+		if v ~= nil then return v end
+		-- underscored fields are data slots - a permissive object keeps
+		-- obj._x:Meth() alive instead of indexing nil
+		if type(k) == "string" and k:sub(1, 1) == "_" then return noopObj() end
+		local isQuery = type(k) == "string" and
+			(k:sub(1, 3) == "Get" or k:sub(1, 2) == "Is" or k:sub(1, 3) == "Has")
+		local f = isQuery and function() return nil end or function(s) return s end
+		rawset(primary, k, f)
+		return f
+	end
+end
+
+local Menu = {} Menu.__index = permissiveIndex(Menu)
+local Tab = {} Tab.__index = permissiveIndex(Tab)
+local Sec = {} Sec.__index = permissiveIndex(Sec)
+local Grp = setmetatable({}, { __index = Sec }) Grp.__index = permissiveIndex(Grp, Sec)
 
 local function newSec(menu, gb)
 	return setmetatable({ _menu = menu, _gb = gb, _subTabs = {} }, Sec)
@@ -225,7 +291,7 @@ function Menu.new(arg)
 		_state = arg.State,
 		_stateData = arg.StateData,
 		_tabs = {},
-		_trove = {},
+		_trove = noopObj(),
 	}, Menu)
 	m.VisibilityChanged = newSignal()
 	m.Visible = false
@@ -270,6 +336,12 @@ end
 function Menu:View() return self._win and self._win.Holder or Library.ScreenGui end
 function Menu:GetOverlayLayer() return Library.ScreenGui end
 function Menu:GetStateData() return self._stateData end
+function Menu:GetConfig() return self._config end
+function Menu:SetAccent(c)
+	local c3 = toColor3(c)
+	if c3 then Library.AccentColor = c3 end
+	return self
+end
 function Menu:ShouldBlockKeybindCapture() return false end
 function Menu:CaptureKey() end
 function Menu:SetSearchText() end
@@ -899,6 +971,8 @@ function Tab:Show()
 	local lin = self:_linTab()
 	if lin.ShowTab then pcall(function() lin:ShowTab() end) end
 end
+
+function Tab:Select() return self:Show() end
 
 -- ---------- export ----------
 
