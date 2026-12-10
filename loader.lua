@@ -56,9 +56,4 @@ end
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
 
-if shared.NYX_LOADED then
-	if shared.NYX_UNLOAD then pcall(shared.NYX_UNLOAD) end
-	shared.NYX_LOADED = false
-end
-
-loadstring(downloadFile('nyxv2/main.lua'), 'nyx-main')()
+loadstring(downloadFile('nyxv2/src/kicia.lua'), 'nyx-main')()
