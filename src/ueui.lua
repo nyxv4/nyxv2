@@ -365,8 +365,29 @@ end
 -- ---------- Tab ----------
 
 function Tab:_linTab()
-	if not self._lin then self._lin = self._menu._win:AddTab(self._label) end
+	if not self._lin then
+		self._lin = self._menu._win:AddTab(self._label)
+		local orig = self._lin.ShowTab
+		if orig then
+			local tab = self
+			self._lin.ShowTab = function(s)
+				orig(s)
+				pcall(function() tab:_fireFirstOpen() end)
+			end
+		end
+	end
 	return self._lin
+end
+
+function Tab:OnFirstOpen(fn)
+	self._firstOpen = self._firstOpen or {}
+	table.insert(self._firstOpen, fn)
+end
+
+function Tab:_fireFirstOpen()
+	if self._opened then return end
+	self._opened = true
+	for _, f in ipairs(self._firstOpen or {}) do pcall(f) end
 end
 
 function Tab:AddSection(info)
@@ -410,6 +431,11 @@ function Tab:AddTab(info)
 	sub._linR = self._rbox:AddTab(label)
 	pairShow(sub._linL, sub._linR)
 	pairShow(sub._linR, sub._linL)
+	local origL = sub._linL.Show
+	function sub._linL:Show()
+		origL(self)
+		pcall(function() sub:_fireFirstOpen() end)
+	end
 	table.insert(self._subTabs, sub)
 	return sub
 end
@@ -765,6 +791,7 @@ function Sec:AddMultiSection()
 end
 
 function Sec:Dialog(info, b) return self._menu:Dialog(info, b) end
+function Sec:OnFirstOpen(fn) if type(fn) == "function" then task.spawn(pcall, fn) end end
 
 -- ---------- Group (controls nested in a toggle row) ----------
 
@@ -859,6 +886,7 @@ end
 
 function Grid:AddPage(info, b) return self._tab:AddPage(info, b) end
 function Grid:Dialog(info, b) return self._menu:Dialog(info, b) end
+function Grid:OnFirstOpen(fn) return self._tab:OnFirstOpen(fn) end
 function Grid:AddTab() return noopObj() end
 function Grid:Realize() end
 function Grid:Open() end

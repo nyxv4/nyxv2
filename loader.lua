@@ -56,7 +56,7 @@ end
 shared.NYX_COMMIT = commit
 shared.NYX_DOWNLOAD = downloadFile
 
-local okUE = pcall(function()
+local okUE, errUE = pcall(function()
 	loadstring(downloadFile('nyxv2/src/ue.lua'), 'nyx-ue')()
 end)
 
@@ -67,7 +67,7 @@ local ueFailed = (not okUE)
 	or (type(ctl) == 'table' and ctl.stopped == true)
 
 if ueFailed then
-	warn('[nyx] UE failed to boot - falling back to kicia')
+	warn('[nyx] UE failed to boot (' .. tostring(errUE) .. ') - falling back to kicia')
 	local okLib, lib = pcall(function()
 		return loadstring(downloadFile('nyxv2/src/uelib.lua'), 'nyx-uelib')()
 	end)
