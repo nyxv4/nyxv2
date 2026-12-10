@@ -31461,7 +31461,7 @@ setthreadidentity(8)
 
 for _, v123 in v120, nil, nil do
 if v123.Enabled and v123.Handler then
-v123.Handler(tbl18)
+pcall(v123.Handler, tbl18)
 if not tbl18.Block then
 continue
 end
@@ -32638,7 +32638,7 @@ end
 local v118 = table.pack(value(arg2, arg3, arg4))
 
 if mode == "Hidden" then
-clientFighterCharacter:SetHidden(false)
+pcall(function() clientFighterCharacter:SetHidden(false) end)
 end
 
 return (unpack(v118, v86[63], v118.n))
@@ -36431,12 +36431,31 @@ end
 end
 
 if arg._restore == nil then
+-- a previous run may have patched the caller and never got to revert it:
+-- adopt that patch so our fresh function still gets installed (otherwise
+-- the game keeps calling an unpopulated GetWeaponData\0ohaio slot)
+for k, v122 in debug.getconstants(v121) do
+if v122 == "GetWeaponData\0ohaio" then
+arg._restore = { ConstantIndex = k, Original = "GetWeaponData" }
+break
+end
+end
+end
+
+if arg._restore == nil then
 return v115.err("ItemDataHook", "constant_scan", "GetWeaponData constant not found in PlayerDataController")
 end
 
 v103(playerDataUtility, "GetWeaponData\0ohaio", function(arg2, arg3, arg4)
 local v122 = fn39(arg._dataHook, arg4)
 if v122 == nil then
+-- no spoofed data for this item: fall through to the real lookup so the
+-- game always gets its table back (returning nil here is what crashed
+-- ClientFighter with "attempt to index nil with 'g'")
+local _orig = v102(playerDataUtility, "GetWeaponData")
+if type(_orig) == "function" then
+return _orig(arg2, arg3, arg4)
+end
 return nil
 end
 local player = v102(arg3, "Player") or v102(arg3, "_player_object")
@@ -36545,6 +36564,17 @@ if v118 == "GetSeasonInfo" then
 arg._restore = { ConstantIndex = k, Original = v118 }
 debug.setconstant(v117, k, "GetSeasonInfo\0ohaio")
 break
+end
+end
+
+if arg._restore == nil then
+-- same re-inject case as ItemDataHook: caller already patched by a prior
+-- run that never reverted - adopt the patch and install our function
+for k, v118 in debug.getconstants(v117) do
+if v118 == "GetSeasonInfo\0ohaio" then
+arg._restore = { ConstantIndex = k, Original = "GetSeasonInfo" }
+break
+end
 end
 end
 
@@ -38467,10 +38497,16 @@ return fn39()
 end
 local v125 = getthreadidentity()
 setthreadidentity(2)
-local module = require(v123)
+local _okm, module = pcall(require, v123)
 setthreadidentity(v125)
-fn37(model)
-fn38(v124, model, module, arg4, arg5, arg6, arg2)
+if not _okm then return fn39() end
+-- our clone/apply work must not error into the game's finisher dispatch -
+-- on failure the original path still runs
+local _okf = pcall(function()
+    fn37(model)
+    fn38(v124, model, module, arg4, arg5, arg6, arg2)
+end)
+if not _okf then return fn39() end
 return nil
 end)
 
@@ -45084,13 +45120,14 @@ if arg._isOverlayDirty then
 local circleFrame = v102(arg2, "CircleFrame")
 local blurFrame = v102(arg2, "BlurFrame")
 local visible = not arg._overlayHidden
-circleFrame.Visible = visible
-blurFrame.Visible = visible
+if circleFrame ~= nil then circleFrame.Visible = visible end
+if blurFrame ~= nil then blurFrame.Visible = visible end
 end
 
 if arg._isReticleDirty then
 local visible = not arg._reticleHidden
-v102(arg2, "ReticleContainer").Visible = visible
+local reticle = v102(arg2, "ReticleContainer")
+if reticle ~= nil then reticle.Visible = visible end
 end
 end)
 
