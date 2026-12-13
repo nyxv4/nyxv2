@@ -59,7 +59,7 @@ end
 --||          Update check           ||--
 --\\=================================//--
 
-for _, folder in {Folder, Folder..'/src', Folder..'/profiles'} do
+for _, folder in {Folder, Folder..'/src', Folder..'/profiles', Folder..'/configs'} do
 	if not isfolder(folder) then makefolder(folder) end
 end
 
@@ -132,3 +132,246 @@ end
 if not okUE then
 	warn('[nyx] failed to boot: ' .. tostring(errUE))
 end
+
+--//=================================\\--
+--||     Configs folder + import     ||--
+--\\=================================//--
+--
+-- nyxv2/configs is a drop-in folder: UE/Elevate-style configs
+-- ({objects=[{type,idx,value}]}) placed there show up in UE's config
+-- list and load natively; vape savedata ({Modules/Legit/Categories})
+-- is converted into UE objects on load. Saving a config mirrors it
+-- here too, and deleting one removes both copies.
+
+local ConfigFolder = Folder .. '/configs'
+pcall(function()
+	if not isfolder(ConfigFolder) then makefolder(ConfigFolder) end
+end)
+
+-- vape option path -> UE idx (inverse of the nyx1 foreignMap)
+local importMap = {
+	ragebot_enabled = {Module = 'Killaura', Kind = 'module'},
+	silent_toggle = {Module = 'SilentAim', Kind = 'module'},
+	aimbot_toggle = {Module = 'AimAssist', Kind = 'module'},
+	triggerbot_enabled = {Module = 'TriggerBot', Kind = 'module'},
+	exploits_full_auto = {Module = 'AutoClicker', Kind = 'module'},
+	movement_fly = {Module = 'Fly', Kind = 'module'},
+	movement_velocity = {Module = 'Speed', Kind = 'module'},
+	movement_noclip = {Module = 'Phase', Kind = 'module'},
+	movement_double_jump_height = {Module = 'HighJump', Kind = 'module'},
+	esp_name = {Module = 'NameTags', Kind = 'module'},
+	esp_healthbar = {Module = 'Health', Kind = 'module'},
+	esp_chams = {Module = 'Chams', Kind = 'module'},
+	target_tracer = {Module = 'Tracers', Kind = 'module'},
+	target_highlight = {Module = 'Killaura', Option = 'Show target', Kind = 'toggle'},
+	anti_aim_enabled = {Module = 'SpinBot', Kind = 'module'},
+	animation_player_enabled = {Module = 'AnimationPlayer', Kind = 'module'},
+	chat_spam_enabled = {Module = 'ChatSpammer', Kind = 'module'},
+	camera_fov_changer = {Module = 'FOV', Kind = 'module', Legit = true},
+	atmosphere_enabled = {Module = 'Atmosphere', Kind = 'module', Legit = true},
+	name_spoofer = {Module = 'Disguise', Kind = 'module', Legit = true},
+	esp_box = {Module = 'ESP', Option = 'Bounding Box', Kind = 'toggle'},
+	esp_fill = {Module = 'ESP', Option = 'Filled', Kind = 'toggle'},
+	esp_skeleton = {Module = 'ESP', Option = 'Mode', Kind = 'const', Const = 'Skeleton'},
+	esp_show_team = {Module = 'ESP', Option = 'Priority Only', Kind = 'invtoggle'},
+	esp_distance = {Module = 'NameTags', Option = 'Distance', Kind = 'toggle'},
+	silent_showfov = {Module = 'SilentAim', Option = 'Range Circle', Kind = 'toggle'},
+	silent_fov_fill = {Module = 'SilentAim', Option = 'Circle Filled', Kind = 'toggle'},
+	aimbot_showfov = {Module = 'AimAssist', Option = 'Range Circle', Kind = 'toggle'},
+	aimbot_fov_fill = {Module = 'AimAssist', Option = 'Circle Filled', Kind = 'toggle'},
+	silent_hitchance = {Module = 'SilentAim', Option = 'Hit Chance', Kind = 'slider'},
+	silent_radius = {Module = 'SilentAim', Option = 'Range', Kind = 'slider'},
+	aimbot_radius = {Module = 'AimAssist', Option = 'FOV', Kind = 'slider'},
+	aimbot_smoothing = {Module = 'AimAssist', Option = 'Speed', Kind = 'slider'},
+	movement_flyvalue = {Module = 'Fly', Option = 'Speed', Kind = 'slider'},
+	movement_velocityvalue = {Module = 'Speed', Option = 'Speed', Kind = 'slider'},
+	movement_double_jump_height_multiplier = {Module = 'HighJump', Option = 'Velocity', Kind = 'slider'},
+	triggerbot_max_distance = {Module = 'TriggerBot', Option = 'Distance', Kind = 'slider'},
+	triggerbot_shoot_delay = {Module = 'TriggerBot', Option = 'Next Shot Delay', Kind = 'slider'},
+	exploits_firerate = {Module = 'AutoClicker', Option = 'CPS', Kind = 'slider'},
+	lighting_number_ClockTime = {Module = 'TimeChanger', Option = 'Time', Kind = 'slider', Legit = true},
+	camera_fov_changer_amount = {Module = 'FOV', Option = 'FOV', Kind = 'slider', Legit = true},
+	animation_player_speed = {Module = 'AnimationPlayer', Option = 'Speed', Kind = 'slider'},
+	targeting_part = {Module = 'AimAssist', Option = 'Part', Kind = 'dropdown'},
+	targeting_visibleonly = {Module = 'SilentAim', Option = 'Targets', Kind = 'targets'},
+	animation_player_value = {Module = 'AnimationPlayer', Option = 'Animation', Kind = 'dropdown'},
+	ragebot_keybind = {Module = 'Killaura', Kind = 'bind'},
+	silent_keybind = {Module = 'SilentAim', Kind = 'bind'},
+	aimbot_keybind = {Module = 'AimAssist', Kind = 'bind'},
+	triggerbot_keybind = {Module = 'TriggerBot', Kind = 'bind'},
+	movement_flykeybind = {Module = 'Fly', Kind = 'bind'},
+	movement_velocitykeybind = {Module = 'Speed', Kind = 'bind'},
+	movement_noclipkeybind = {Module = 'Phase', Kind = 'bind'},
+	animation_player_keybind = {Module = 'AnimationPlayer', Kind = 'bind'},
+	MenuKeybind = {Kind = 'guibind'},
+	esp_box_color1 = {Module = 'ESP', Option = 'Player Color', Kind = 'color'},
+	esp_name_color1 = {Module = 'NameTags', Option = 'Player Color', Kind = 'color'},
+	esp_chams_color = {Module = 'Chams', Option = 'Color', Kind = 'color'},
+	esp_chams_color2 = {Module = 'Chams', Option = 'Outline Color', Kind = 'color'},
+	silent_fill_color1 = {Module = 'SilentAim', Option = 'Circle Color', Kind = 'color'},
+	aimbot_fill_color1 = {Module = 'AimAssist', Option = 'Circle Color', Kind = 'color'},
+	target_tracer_customization = {Module = 'Tracers', Option = 'Player Color', Kind = 'color'},
+	name_spoofer_name = {Module = 'Disguise', Option = 'Disguise', Kind = 'text', Legit = true},
+	chat_spam_text = {Module = 'ChatSpammer', Option = 'Lines', Kind = 'textlist'},
+}
+
+local function convertVapeConfig(data)
+	if type(data.Modules) ~= 'table' and type(data.Legit) ~= 'table' and type(data.Categories) ~= 'table' then
+		return nil, 0
+	end
+
+	local objects, applied = {}, 0
+	local function moduleTab(map)
+		local tab = map.Legit and data.Legit or data.Modules
+		return type(tab) == 'table' and tab[map.Module] or nil
+	end
+
+	for idx, map in importMap do
+		local kind = map.Kind
+		local object
+
+		if kind == 'guibind' then
+			local key = type(data.Keybind) == 'table' and data.Keybind[1] or nil
+			if type(key) == 'string' and key ~= '' then
+				object = {type = 'KeyPicker', idx = idx, key = key, mode = 'Toggle'}
+			end
+		else
+			local m = moduleTab(map)
+			if type(m) == 'table' then
+				local opt = map.Option and type(m.Options) == 'table' and m.Options[map.Option] or nil
+
+				if kind == 'module' then
+					object = {type = 'Toggle', idx = idx, value = m.Enabled == true}
+				elseif kind == 'bind' then
+					local key = type(m.Bind) == 'table' and m.Bind[1] or nil
+					if type(key) == 'string' and key ~= '' then
+						object = {type = 'KeyPicker', idx = idx, key = key, mode = 'Toggle'}
+					end
+				elseif kind == 'toggle' and type(opt) == 'table' then
+					object = {type = 'Toggle', idx = idx, value = opt.Enabled == true}
+				elseif kind == 'invtoggle' and type(opt) == 'table' then
+					object = {type = 'Toggle', idx = idx, value = opt.Enabled ~= true}
+				elseif kind == 'const' and type(opt) == 'table' then
+					object = {type = 'Toggle', idx = idx, value = opt.Value == map.Const}
+				elseif kind == 'slider' and type(opt) == 'table' and tonumber(opt.Value) then
+					object = {type = 'Slider', idx = idx, value = tostring(opt.Value)}
+				elseif kind == 'dropdown' and type(opt) == 'table' then
+					object = {type = 'Dropdown', idx = idx, mutli = false, value = opt.Value}
+				elseif kind == 'text' and type(opt) == 'table' then
+					object = {type = 'Input', idx = idx, text = tostring(opt.Value or '')}
+				elseif kind == 'textlist' and type(opt) == 'table' and type(opt.List) == 'table' then
+					local lines = {}
+					for _, line in opt.List do
+						lines[tostring(line)] = true
+					end
+					object = {type = 'Dropdown', idx = idx, mutli = true, value = lines}
+				elseif kind == 'targets' and type(opt) == 'table' then
+					object = {type = 'Toggle', idx = idx, value = opt.Walls == true}
+				elseif kind == 'color' and type(opt) == 'table' then
+					object = {type = 'ColorPicker', idx = idx,
+						value = Color3.fromHSV(opt.Hue or 0, opt.Sat or 0, opt.Value or 0):ToHex(),
+						transparency = 1 - (opt.Opacity or 1)}
+				end
+			end
+		end
+
+		if object then
+			table.insert(objects, object)
+			applied += 1
+		end
+	end
+
+	return {objects = objects}, applied
+end
+
+task.spawn(function()
+	-- SaveManager is assigned inside the VM once the UI builds
+	local elapsed = 0
+	repeat
+		task.wait(0.25)
+		elapsed += 0.25
+	until getgenv().SaveManager or elapsed > 60
+
+	local saveManager = getgenv().SaveManager
+	if not saveManager then return end
+
+	local function notify(msg)
+		pcall(function()
+			if saveManager.Library and saveManager.Library.Notify then
+				saveManager.Library:Notify(msg)
+			end
+		end)
+	end
+	local function configPath(name)
+		return ConfigFolder .. '/' .. name .. '.json'
+	end
+	local function decode(path)
+		local ok, data = pcall(function()
+			return game:GetService('HttpService'):JSONDecode(readfile(path))
+		end)
+		return ok and type(data) == 'table' and data or nil
+	end
+
+	local rawLoad = saveManager.Load
+	function saveManager:Load(configOrName)
+		if type(configOrName) == 'string' then
+			local path = configPath(configOrName)
+			if isfile(path) then
+				local data = decode(path)
+				if not data then
+					return false, 'decode error'
+				end
+				if type(data.objects) == 'table' then
+					return rawLoad(self, data)
+				end
+				local converted, applied = convertVapeConfig(data)
+				if converted then
+					notify(string.format('Imported %d settings from %q', applied, configOrName))
+					return rawLoad(self, converted)
+				end
+				return false, 'unsupported config format'
+			end
+		end
+		return rawLoad(self, configOrName)
+	end
+
+	local rawSave = saveManager.Save
+	function saveManager:Save(configName, noWrite)
+		local ok, result = rawSave(self, configName, noWrite)
+		if ok and not noWrite and type(result) == 'string' and type(configName) == 'string' then
+			pcall(writefile, configPath(configName), result)
+		end
+		return ok, result
+	end
+
+	local rawDelete = saveManager.Delete
+	function saveManager:Delete(configName)
+		if type(configName) == 'string' and isfile(configPath(configName)) then
+			pcall(delfile, configPath(configName))
+		end
+		return rawDelete(self, configName)
+	end
+
+	local rawRefresh = saveManager.RefreshConfigList
+	function saveManager:RefreshConfigList()
+		local list = rawRefresh(self) or {}
+		local seen = {}
+		for _, name in list do
+			seen[name] = true
+		end
+		if listfiles then
+			local ok, files = pcall(listfiles, ConfigFolder)
+			if ok and type(files) == 'table' then
+				for _, path in files do
+					local name = tostring(path):gsub('\\', '/'):match('/([^/]+)%.json$')
+					if name and not seen[name] then
+						seen[name] = true
+						table.insert(list, name)
+					end
+				end
+				table.sort(list)
+			end
+		end
+		return list
+	end
+end)
