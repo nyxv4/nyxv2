@@ -375,3 +375,89 @@ task.spawn(function()
 		return list
 	end
 end)
+
+--//=================================\--
+--||      Uninject button (UI)      ||--
+--\=================================//--
+--
+-- The settings tab is built inside the VM, so its tab/groupbox
+-- objects can't be reached. Instead we clone the config groupbox's
+-- existing 'Save' button row (keeps the exact styling), retext it
+-- to 'Uninject' and wire the click to Library:Unload().
+
+task.spawn(function()
+	local elapsed = 0
+	repeat
+		task.wait(0.25)
+		elapsed += 0.25
+	until (getgenv().Library and getgenv().Library.ScreenGui) or elapsed > 60
+
+	local library = getgenv().Library
+	if not (library and library.ScreenGui) then return end
+	local gui = library.ScreenGui
+
+	local function isText(inst)
+		return inst:IsA('TextLabel') or inst:IsA('TextButton')
+	end
+	local function findByText(root, text)
+		for _, d in root:GetDescendants() do
+			if isText(d) and d.Text == text then return d end
+		end
+	end
+	-- returns the row element sitting directly inside a UIListLayout container, plus that container
+	local function listItem(inst)
+		local node = inst
+		while node and node ~= gui do
+			local parent = node.Parent
+			if parent and parent:FindFirstChildOfClass('UIListLayout') then
+				return node, parent
+			end
+			node = parent
+		end
+	end
+
+	if findByText(gui, 'Uninject') then return end
+
+	local anchor = findByText(gui, 'Config list') or findByText(gui, 'Config name') or findByText(gui, 'AutoloadLabel')
+	if not anchor then return end
+
+	local _, container = listItem(anchor)
+	if not container then return end
+
+	local buttonRow
+	for _, child in container:GetChildren() do
+		if findByText(child, 'Save') then
+			buttonRow = child
+			break
+		end
+	end
+	if not buttonRow then return end
+
+	local clone = buttonRow:Clone()
+	for _, d in clone:GetDescendants() do
+		if isText(d) and d.Text == 'Save' then
+			d.Text = 'Uninject'
+		end
+	end
+	clone.LayoutOrder = 1e6
+
+	local done = false
+	local function unload()
+		if done then return end
+		done = true
+		getgenv().NyxExecuted = nil
+		pcall(function() library:Unload() end)
+	end
+	local function wire(inst)
+		if inst:IsA('TextButton') or inst:IsA('ImageButton') then
+			inst.Activated:Connect(unload)
+			inst.MouseButton1Click:Connect(unload)
+		end
+	end
+	wire(clone)
+	for _, d in clone:GetDescendants() do
+		wire(d)
+	end
+
+	clone.Parent = container
+end)
