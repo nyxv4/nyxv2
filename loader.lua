@@ -115,22 +115,110 @@ local setIdentity = setthreadidentity or setidentity or
 	(syn and syn.set_thread_identity)
 if setIdentity then pcall(setIdentity, 8) end
 
-local function loadUE()
+-- build picker: asks UE or Yabujin before booting; defaults to UE when no
+-- gui container is available so headless re-runs keep working
+local build = 'UE'
+do
+	local gui = Instance.new('ScreenGui')
+	gui.Name = 'nyx-picker'
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 1e6
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	pcall(function()
+		(protectgui or (syn and syn.protect_gui) or function() end)(gui)
+	end)
+	local parented = pcall(function()
+		gui.Parent = (gethui and gethui()) or game:GetService('CoreGui')
+	end)
+	if not (parented and gui.Parent) then
+		parented = pcall(function()
+			gui.Parent = game:GetService('Players').LocalPlayer:WaitForChild('PlayerGui')
+		end)
+	end
+
+	if parented and gui.Parent then
+		local frame = Instance.new('Frame')
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.fromScale(0.5, 0.5)
+		frame.Size = UDim2.fromOffset(300, 150)
+		frame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+		frame.BorderSizePixel = 0
+		frame.Parent = gui
+		Instance.new('UICorner', frame).CornerRadius = UDim.new(0, 8)
+		local stroke = Instance.new('UIStroke')
+		stroke.Color = Color3.fromRGB(60, 60, 72)
+		stroke.Parent = frame
+
+		local title = Instance.new('TextLabel')
+		title.Size = UDim2.new(1, 0, 0, 30)
+		title.Position = UDim2.fromOffset(0, 14)
+		title.BackgroundTransparency = 1
+		title.Text = 'NYX'
+		title.TextColor3 = Color3.fromRGB(255, 255, 255)
+		title.Font = Enum.Font.GothamBold
+		title.TextSize = 20
+		title.Parent = frame
+
+		local sub = Instance.new('TextLabel')
+		sub.Size = UDim2.new(1, 0, 0, 18)
+		sub.Position = UDim2.fromOffset(0, 44)
+		sub.BackgroundTransparency = 1
+		sub.Text = 'select a build'
+		sub.TextColor3 = Color3.fromRGB(140, 140, 150)
+		sub.Font = Enum.Font.Gotham
+		sub.TextSize = 12
+		sub.Parent = frame
+
+		local picked
+		local function addButton(text, xScale)
+			local b = Instance.new('TextButton')
+			b.AnchorPoint = Vector2.new(0.5, 0)
+			b.Position = UDim2.new(xScale, 0, 0, 86)
+			b.Size = UDim2.fromOffset(120, 44)
+			b.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
+			b.TextColor3 = Color3.fromRGB(235, 235, 235)
+			b.Font = Enum.Font.GothamBold
+			b.TextSize = 15
+			b.Text = text
+			b.BorderSizePixel = 0
+			Instance.new('UICorner', b).CornerRadius = UDim.new(0, 6)
+			local function pick()
+				picked = text
+			end
+			b.Activated:Connect(pick)
+			b.MouseButton1Click:Connect(pick)
+			b.Parent = frame
+		end
+		addButton('UE', 0.28)
+		addButton('Yabujin', 0.72)
+
+		repeat task.wait() until picked
+		build = picked
+	end
+	gui:Destroy()
+end
+
+local target, chunk = Folder..'/src/ue.lua', 'nyx-ue'
+if build == 'Yabujin' then
+	target, chunk = Folder..'/src/yabujin.lua', 'nyx-yabujin'
+end
+
+local function loadTarget()
 	return pcall(function()
-		loadstring(downloadFile(Folder..'/src/ue.lua'), 'nyx-ue')()
+		loadstring(downloadFile(target), chunk)()
 	end)
 end
 
-local okUE, errUE = loadUE()
-if not okUE then
+local okBoot, errBoot = loadTarget()
+if not okBoot then
 	-- a truncated/corrupt cached download survives forever otherwise -
 	-- drop it and refetch once before giving up
-	pcall(function() delfile(Folder..'/src/ue.lua') end)
-	okUE, errUE = loadUE()
+	pcall(function() delfile(target) end)
+	okBoot, errBoot = loadTarget()
 end
 
-if not okUE then
-	warn('[nyx] failed to boot: ' .. tostring(errUE))
+if not okBoot then
+	warn('[nyx] failed to boot: ' .. tostring(errBoot))
 end
 
 --//=================================\\--
@@ -285,6 +373,7 @@ local function convertVapeConfig(data)
 end
 
 task.spawn(function()
+	if build ~= 'UE' then return end
 	-- SaveManager is assigned inside the VM once the UI builds
 	local elapsed = 0
 	repeat
@@ -386,6 +475,7 @@ end)
 -- to 'Uninject' and wire the click to Library:Unload().
 
 task.spawn(function()
+	if build ~= 'UE' then return end
 	local elapsed = 0
 	repeat
 		task.wait(0.25)

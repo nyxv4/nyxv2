@@ -10,8 +10,9 @@ loadstring(game:HttpGet('https://raw.githubusercontent.com/nyxv4/nyxv2/main/load
 
 ## Files
 
-- `loader.lua` — executor entrypoint, caches files to `nyxv2/` workspace folder, raises thread identity for UE's Plugin-capability calls
-- `src/ue.lua` — the complete script (self-contained VM build)
+- `loader.lua` — executor entrypoint, caches files to `nyxv2/` workspace folder, raises thread identity for UE's Plugin-capability calls, prompts to pick UE or Yabujin on inject
+- `src/ue.lua` — the complete UE script (self-contained VM build)
+- `src/yabujin.lua` — Yabujin beta build (recovered runtime)
 
 ## Requirements
 
