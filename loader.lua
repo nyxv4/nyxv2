@@ -11,13 +11,41 @@ local CommitFile = Folder .. '/commit.txt'
 local AutoLoad = true -- writes an autoexec stub so the script re-injects on every new game
 
 --//=================================\\--
---||      Re-execution guard         ||--
+--||   Re-execution / build switch   ||--
 --\\=================================//--
+--
+-- The autoexec + teleport stubs set __NyxAuto so their reruns reboot the
+-- saved build silently; a manual inject while a build is running unloads
+-- it and reopens the picker - that's how you switch UE <-> Yabujin.
 
+local isAuto = getgenv().__NyxAuto == true
+getgenv().__NyxAuto = nil
+
+local function unloadBuilds()
+	for _, key in {'YabujinRecovered', 'KiciaRebuild', 'NyxRuntime', 'Library', 'SaveManager', 'ThemeManager', 'ObsidianThemeManager'} do
+		pcall(function()
+			local obj = getgenv()[key]
+			if obj and obj.Unload then obj:Unload() end
+		end)
+		getgenv()[key] = nil
+	end
+	local hui
+	pcall(function() hui = (gethui and gethui()) or game:GetService('CoreGui') end)
+	if hui then
+		for _, gui in hui:GetChildren() do
+			if gui.Name == 'nyx-picker' then pcall(function() gui:Destroy() end) end
+		end
+	end
+end
+
+local forcePick = false
 if getgenv().NyxExecuted then
-	return warn('[nyx] already executed')
+	unloadBuilds()
+	forcePick = not isAuto
 end
 getgenv().NyxExecuted = true
+getgenv().NyxGen = (getgenv().NyxGen or 0) + 1
+local gen = getgenv().NyxGen
 
 --//=================================\\--
 --||      Filesystem helpers         ||--
@@ -88,7 +116,7 @@ shared.NYX_DOWNLOAD = downloadFile
 --\\=================================//--
 
 if AutoLoad then
-	local stub = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/' .. Repo .. '/main/loader.lua", true))()'
+	local stub = 'getgenv().__NyxAuto = true; loadstring(game:HttpGet("https://raw.githubusercontent.com/' .. Repo .. '/main/loader.lua", true))()'
 	-- queue_on_teleport: executor-native API, fires the stub on the next
 	-- place attach (in-game teleports); the rerun loader re-queues itself
 	local queue = queue_on_teleport or queueonteleport or
@@ -115,10 +143,14 @@ local setIdentity = setthreadidentity or setidentity or
 	(syn and syn.set_thread_identity)
 if setIdentity then pcall(setIdentity, 8) end
 
--- build picker: asks UE or Yabujin before booting; defaults to UE when no
--- gui container is available so headless re-runs keep working
-local build = 'UE'
-do
+-- build picker: the saved choice in nyxv2/build.txt is reused on every
+-- rerun; the gui only opens on a first run or a manual inject on a
+-- running build (forcePick). Defaults to UE when no gui container exists.
+local BuildFile = Folder .. '/build.txt'
+local build = (not forcePick and isfile(BuildFile)) and readfile(BuildFile) or nil
+if build ~= 'UE' and build ~= 'Yabujin' then build = nil end
+
+if not build then
 	local gui = Instance.new('ScreenGui')
 	gui.Name = 'nyx-picker'
 	gui.ResetOnSpawn = false
@@ -192,11 +224,15 @@ do
 		addButton('UE', 0.28)
 		addButton('Yabujin', 0.72)
 
-		repeat task.wait() until picked
+		repeat task.wait() until picked or getgenv().NyxGen ~= gen
 		build = picked
 	end
 	gui:Destroy()
+	if getgenv().NyxGen ~= gen then return end -- superseded by a newer inject
+	if build ~= 'UE' and build ~= 'Yabujin' then build = 'UE' end
+	writefile(BuildFile, build)
 end
+getgenv().NyxBuild = build
 
 local target, chunk = Folder..'/src/ue.lua', 'nyx-ue'
 if build == 'Yabujin' then
@@ -205,7 +241,7 @@ end
 
 local function loadTarget()
 	return pcall(function()
-		loadstring(downloadFile(target), chunk)()
+		getgenv().NyxRuntime = loadstring(downloadFile(target), chunk)()
 	end)
 end
 
@@ -379,7 +415,8 @@ task.spawn(function()
 	repeat
 		task.wait(0.25)
 		elapsed += 0.25
-	until getgenv().SaveManager or elapsed > 60
+	until getgenv().SaveManager or elapsed > 60 or getgenv().NyxGen ~= gen
+	if getgenv().NyxGen ~= gen then return end -- stale run, build was switched
 
 	local saveManager = getgenv().SaveManager
 	if not saveManager then return end
@@ -480,7 +517,8 @@ task.spawn(function()
 	repeat
 		task.wait(0.25)
 		elapsed += 0.25
-	until (getgenv().Library and getgenv().Library.ScreenGui) or elapsed > 60
+	until (getgenv().Library and getgenv().Library.ScreenGui) or elapsed > 60 or getgenv().NyxGen ~= gen
+	if getgenv().NyxGen ~= gen then return end -- stale run, build was switched
 
 	local library = getgenv().Library
 	if not (library and library.ScreenGui) then return end
