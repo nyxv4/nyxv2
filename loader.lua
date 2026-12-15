@@ -1,5 +1,11 @@
 repeat task.wait() until game:IsLoaded()
 
+-- only boot inside Rivals (universe 6035872082) - leaving the game and
+-- joining anything else must not inject
+if game.GameId ~= 6035872082 then
+	return warn('[nyx] not rivals - skipping inject')
+end
+
 --//=================================\\--
 --||   Variables you can customize    ||--
 --\\=================================//--
@@ -8,7 +14,7 @@ local Hub = 'nyx'
 local Folder = 'nyxv2'
 local Repo = 'nyxv4/nyxv2'
 local CommitFile = Folder .. '/commit.txt'
-local AutoLoad = true -- writes an autoexec stub so the script re-injects on every new game
+local AutoLoad = true -- writes an autoexec stub so the script re-injects on every new Rivals game
 
 --//=================================\\--
 --||   Re-execution / build switch   ||--
@@ -116,20 +122,26 @@ shared.NYX_DOWNLOAD = downloadFile
 --\\=================================//--
 
 if AutoLoad then
-	local stub = 'getgenv().__NyxAuto = true; loadstring(game:HttpGet("https://raw.githubusercontent.com/' .. Repo .. '/main/loader.lua", true))()'
-	-- queue_on_teleport: executor-native API, fires the stub on the next
-	-- place attach (in-game teleports); the rerun loader re-queues itself
-	local queue = queue_on_teleport or queueonteleport or
-		(syn and syn.queue_on_teleport) or
-		(fluxus and fluxus.queue_on_teleport)
-	if queue then pcall(queue, stub) end
+	local boot = 'if game.GameId == 6035872082 then getgenv().__NyxAuto = true; ' ..
+		'loadstring(game:HttpGet("https://raw.githubusercontent.com/' .. Repo .. '/main/loader.lua", true))() end'
+	-- queue_on_teleport: executor-native API, fires on the next place attach
+	-- (in-game teleports); the queued payload re-arms itself through
+	-- __NyxQueueStub so the chain survives hops through non-Rivals games
+	local queued = 'if getgenv().__NyxQueueStub then getgenv().__NyxQueueStub() end ' .. boot
+	getgenv().__NyxQueueStub = function()
+		local queue = queue_on_teleport or queueonteleport or
+			(syn and syn.queue_on_teleport) or
+			(fluxus and fluxus.queue_on_teleport)
+		if queue then pcall(queue, queued) end
+	end
+	getgenv().__NyxQueueStub()
 	-- autoexec folder stubs: cover executors watching a workspace folder
 	-- (both spellings, both extensions - some only glob *.luau)
 	for _, dir in {'autoexec', 'auto-execute'} do
 		pcall(function()
 			if not isfolder(dir) then makefolder(dir) end
-			writefile(dir .. '/nyx.lua', stub)
-			writefile(dir .. '/nyx.luau', stub)
+			writefile(dir .. '/nyx.lua', boot)
+			writefile(dir .. '/nyx.luau', boot)
 		end)
 	end
 end
