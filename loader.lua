@@ -7,6 +7,42 @@ if game.GameId ~= 6035872082 then
 end
 
 --//=================================\\--
+--||   Clouds parenting watchdog     ||--
+--\\=================================//--
+--
+-- Clouds only render under workspace.Terrain; anywhere else Roblox warns
+-- every frame ('Cloud instance must exist under Terrain node in
+-- workspace to be visible'). One guard per session: any Clouds that
+-- appears inside the workspace/Lighting trees gets moved to Terrain.
+
+if not getgenv().NyxCloudGuard then
+	getgenv().NyxCloudGuard = true
+	local lighting = game:GetService('Lighting')
+	local watched = {}
+	local function enforce(inst)
+		if inst.Parent and inst.Parent ~= workspace.Terrain
+			and (inst:IsDescendantOf(workspace) or inst:IsDescendantOf(lighting)) then
+			pcall(function() inst.Parent = workspace.Terrain end)
+		end
+	end
+	local function guard(inst)
+		if inst.ClassName ~= 'Clouds' or watched[inst] then return end
+		watched[inst] = true
+		inst.AncestryChanged:Connect(function() enforce(inst) end)
+		inst.Destroying:Connect(function() watched[inst] = nil end)
+		enforce(inst)
+	end
+	game.DescendantAdded:Connect(guard)
+	for _, inst in game:GetDescendants() do pcall(guard, inst) end
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			for _, inst in game:GetDescendants() do pcall(guard, inst) end
+		end
+	end)
+end
+
+--//=================================\\--
 --||   Variables you can customize    ||--
 --\\=================================//--
 
