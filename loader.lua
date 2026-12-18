@@ -186,9 +186,32 @@ end
 --||         Script Loader           ||--
 --\\=================================//--
 
-local setIdentity = setthreadidentity or setidentity or
+-- Volcano (ex-Electron) hard-crashes inside setthreadidentity - a process
+-- fault, so pcall can't guard it. Neuter every alias in each reachable env
+-- so neither this loader nor the builds' own identity calls reach the real
+-- implementation; Volcano's default thread caps are already elevated enough.
+local execName = identifyexecutor and select(2, pcall(identifyexecutor)) or ''
+execName = type(execName) == 'string' and execName:lower() or ''
+local identityBlocked = execName == 'volcano' or execName == 'electron'
+if identityBlocked then
+	local noop = function() end
+	local envs = {_G, getgenv and getgenv()}
+	local okEnv, fenv0 = pcall(getfenv, 0)
+	if okEnv then envs[#envs + 1] = fenv0 end
+	for _, env in envs do
+		if type(env) == 'table' then
+			env.setthreadidentity = noop
+			env.setidentity = noop
+			env.setthreadcontext = noop
+			env.set_thread_identity = noop
+		end
+	end
+	if type(syn) == 'table' then syn.set_thread_identity = noop end
+end
+
+local setIdentity = not identityBlocked and (setthreadidentity or setidentity or
 	setthreadcontext or set_thread_identity or
-	(syn and syn.set_thread_identity)
+	(syn and syn.set_thread_identity))
 if setIdentity then pcall(setIdentity, 8) end
 
 -- build picker: the saved choice in nyxv2/build.txt is reused on every
@@ -289,7 +312,13 @@ end
 
 local function loadTarget()
 	return pcall(function()
-		getgenv().NyxRuntime = loadstring(downloadFile(target), chunk)()
+		local src = downloadFile(target)
+		if identityBlocked then
+			-- the same executors can die native-compiling a chunk this size -
+			-- strip the directive; the VM works identically without codegen
+			src = src:gsub('%-%-!native', '--', 1)
+		end
+		getgenv().NyxRuntime = loadstring(src, chunk)()
 	end)
 end
 
