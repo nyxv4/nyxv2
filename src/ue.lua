@@ -7,6 +7,13 @@
 
 --!nocheck
 
+-- vm instruction budget: executor script threads die after ~15s without a
+-- yield. every specialized interpreter body below shares this counter so a
+-- long bytecode run pauses on task.wait instead of hitting the watchdog.
+-- pcall keeps it safe where the thread cannot yield or task.wait is absent.
+local _nyxInstr = 0
+local _nyxWait = type(task) == 'table' and task.wait or nil
+
 -- capability workaround: the 'Instance' class userdata is PluginSecurity-tagged.
 -- executors that strip thread caps after sandboxed game calls make every later
 -- index/call on it fail. This file-scope shadow re-raises identity on each
@@ -9350,16 +9357,14 @@ function Backend.createRuntime()
                                                         a = function(...)
                                                             local pc, A, registers, environment, C, k, v = 1, 1, vmState[10](registerCount), (vmState[30]())
                                                             local L, r, D, n, f
-                                                            local instructionBudget = 0
 
                                                             repeat
-                                                                instructionBudget += 1
-                                                                if instructionBudget >= 50000 then
-                                                                    instructionBudget = 0
-                                                                    if coroutine.isyieldable() then task.wait() end
-                                                                end
-
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if opcode >= 4 then
                                                                     if vmState[38] == vmState[2] then
@@ -9999,6 +10004,11 @@ function Backend.createRuntime()
 
                                                             while true do
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if opcode == 1 then
                                                                     pc = sourceRegisters[pc]
@@ -10076,6 +10086,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode ~= 1 then
                                                                 if vmState[55] == vmState[2] then
@@ -10139,6 +10154,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode < 5 then
                                                                 if opcode < 2 then
@@ -10321,6 +10341,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode >= 5 then
                                                                 if vmState[48] == vmState[43] then
@@ -10517,6 +10542,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode >= 2 then
                                                                 if not (opcode >= 3) then
@@ -10591,6 +10621,11 @@ function Backend.createRuntime()
                                                     else
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode == 1 then
                                                                 pc = sourceRegisters[pc]
@@ -10943,6 +10978,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if not (opcode >= 5) then
                                                                 if opcode < 2 then
@@ -11150,6 +11190,11 @@ function Backend.createRuntime()
                                                         if vmState[33] ~= vmState[7] then
                                                             while true do
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if not (opcode >= 10) then
                                                                     if vmState[38] ~= vmState[2] then
@@ -11967,6 +12012,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode >= 6 then
                                                             if opcode < 9 then
@@ -12265,6 +12315,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if vmState[49] == vmState[45] then
                                                             vmState[6] = 1331 == vmState[32]
@@ -12338,6 +12393,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         if vmState[49] ~= vmState[32] then
@@ -12454,6 +12514,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode < 4 then
                                                         if not (opcode >= 2) then
@@ -12567,6 +12632,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         g = {...}
@@ -12627,6 +12697,11 @@ function Backend.createRuntime()
 
                                                             repeat
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if opcode == 1 then
                                                                     if vmState[47] == vmState[32] then
@@ -12701,6 +12776,11 @@ function Backend.createRuntime()
 
                                                             repeat
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if opcode ~= 1 then
                                                                     pc = sourceRegisters[pc]
@@ -12757,6 +12837,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode < 2) then
                                                             if opcode ~= 3 then
@@ -12997,6 +13082,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode < 7) then
                                                             if vmState[43] == vmState[5] then
@@ -13327,6 +13417,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode == 1 then
                                                             if vmState[48] == vmState[5] then
@@ -13726,6 +13821,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode >= 2) then
                                                         if opcode ~= 1 then
@@ -13876,6 +13976,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode < 2 then
                                                         if opcode ~= 1 then
@@ -14045,6 +14150,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[45] == vmState[53] then
                                                         return vmState[55]
@@ -14100,6 +14210,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode < 2 then
                                                         if opcode ~= 1 then
@@ -14482,6 +14597,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 5) then
                                                         if vmState[28] == vmState[6] then
@@ -14684,6 +14804,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         pc = jumpOperands[pc]
@@ -14744,6 +14869,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 2) then
                                                         if vmState[13] == vmState[54] then
@@ -14865,6 +14995,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 2 then
                                                     if opcode ~= 1 then
@@ -15015,6 +15150,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     pc = jumpOperands[pc]
@@ -15109,6 +15249,11 @@ function Backend.createRuntime()
 
                                                             while true do
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if vmState[32] == vmState[42] then
                                                                     return
@@ -15825,6 +15970,11 @@ function Backend.createRuntime()
                                                             if vmState[43] ~= vmState[2] then
                                                                 while true do
                                                                     local opcode = opcodes[pc]
+                                                                    _nyxInstr += 1
+                                                                    if _nyxInstr >= 50000 then
+                                                                        _nyxInstr = 0
+                                                                        pcall(_nyxWait)
+                                                                    end
 
                                                                     if opcode >= 29 then
                                                                         if opcode >= 44 then
@@ -17622,6 +17772,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode ~= 1 then
                                                                 pc = destinations[pc]
@@ -17820,6 +17975,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode == 1 then
                                                                 pc = destinations[pc]
@@ -17938,6 +18098,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode < 10 then
                                                                 if opcode < 5 then
@@ -18682,6 +18847,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode >= 4 then
                                                             if opcode >= 6 then
@@ -18830,6 +19000,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             g = {...}
@@ -18874,6 +19049,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode < 2 then
                                                             if vmState[45] == vmState[46] then
@@ -19022,6 +19202,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode < 2 then
                                                             if opcode ~= 1 then
@@ -20056,6 +20241,11 @@ function Backend.createRuntime()
                                                 else
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             registers[1] = environment[memberKeys[pc] ]
@@ -20126,6 +20316,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[6] == vmState[7] then
                                                         vmState[50], vmState[54] = (252) >= vmState[7], vmState[38]
@@ -20325,6 +20520,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[5] == vmState[53] then
@@ -20402,6 +20602,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode >= 6 then
                                                     if not (opcode < 9) then
@@ -20551,6 +20756,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 4 then
                                                     if vmState[51] == vmState[32] then
@@ -20764,6 +20974,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if not (opcode >= 11) then
                                                                 if opcode < 5 then
@@ -21654,6 +21869,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if vmState[51] == v then
                                                             if not vmState[54] then
@@ -21798,6 +22018,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode < 7 then
                                                         if opcode >= 3 then
@@ -22218,6 +22443,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[50] == vmState[45] then
                                                         return -(true)
@@ -26228,6 +26458,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode >= 9 then
                                                     if opcode >= 13 then
@@ -27043,6 +27278,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[49] == vmState[2] then
                                                     while vmState[3] do
@@ -27132,6 +27372,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[54] == vmState[13] then
                                                         return vmState[13]
@@ -27225,6 +27470,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 2) then
                                                         if opcode == 3 then
@@ -27360,6 +27610,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 5 then
                                                     if opcode >= 2 then
@@ -27549,6 +27804,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 2 then
                                                     if opcode ~= 1 then
@@ -27739,6 +27999,11 @@ function Backend.createRuntime()
                                             if vmState[28] ~= vmState[32] then
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         pc = sourceRegisters[pc]
@@ -27974,6 +28239,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode == 1 then
                                                 pc = jumpOperands[pc]
@@ -28038,6 +28308,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode < 4) then
                                                 if opcode >= 6 then
@@ -29566,6 +29841,11 @@ function Backend.createRuntime()
 
                                                             while true do
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if opcode >= 3 then
                                                                     if vmState[39] == vmState[32] then
@@ -29785,6 +30065,11 @@ function Backend.createRuntime()
 
                                                             while true do
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if not (opcode >= 11) then
                                                                     if opcode >= 5 then
@@ -30505,6 +30790,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if vmState[49] ~= vmState[43] then
                                                             else
@@ -30621,6 +30911,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode >= 27 then
                                                                 if vmState[6] ~= vmState[49] then
@@ -31890,6 +32185,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode >= 3 then
                                                                 if opcode < 5 then
@@ -31975,6 +32275,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode == 1 then
                                                                 if vmState[5] ~= vmState[51] then
@@ -32268,6 +32573,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode >= 4) then
                                                             if not (opcode < 2) then
@@ -32360,6 +32670,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode == 1 then
                                                                 pc = sourceRegisters[pc]
@@ -32409,6 +32724,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if not (opcode >= 7) then
                                                                 if opcode < 3 then
@@ -32748,6 +33068,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             if vmState[48] ~= vmState[7] then
@@ -32863,6 +33188,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if vmState[26] == vmState[6] then
                                                             while vmState[5] or 0.9383886255924171 do
@@ -32958,6 +33288,11 @@ function Backend.createRuntime()
                                                     else
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode == 1 then
                                                                 pc = sourceRegisters[pc]
@@ -33021,6 +33356,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode >= 11) then
                                                         if opcode < 5 then
@@ -33433,6 +33773,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         if vmState[27] == H then
@@ -33497,6 +33842,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode >= 2) then
                                                             if opcode == 1 then
@@ -33547,6 +33897,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if vmState[26] == vmState[5] then
                                                             vmState[28], vmState[52] = -vmState[38], vmState[27]
@@ -33815,6 +34170,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         if vmState[52] == vmState[43] then
@@ -35074,6 +35434,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         if vmState[38] ~= k then
@@ -35600,6 +35965,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         pc = jumpOperands[pc]
@@ -35723,6 +36093,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[27] == vmState[13] then
                                                     while vmState[50] do
@@ -35784,6 +36159,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 6 then
                                                     if opcode < 3 then
@@ -35980,6 +36360,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         if vmState[47] ~= vmState[2] then
@@ -36055,6 +36440,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode >= 2 then
                                                         if opcode >= 3 then
@@ -36138,6 +36528,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     pc = jumpOperands[pc]
@@ -36186,6 +36581,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode == 1 then
                                                     if vmState[2] ~= vmState[3] then
@@ -36297,6 +36697,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode >= 3 then
                                                     if not (opcode < 5) then
@@ -36522,6 +36927,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode == 1 then
                                                     pc = destinations[pc]
@@ -36562,6 +36972,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode == 1 then
                                                 pc = sourceRegisters[pc]
@@ -36644,6 +37059,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode < 2) then
                                                             if not (opcode < 3) then
@@ -39527,6 +39947,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             A = {...}
@@ -39575,6 +40000,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 3) then
                                                         if not (opcode >= 4) then
@@ -39684,6 +40114,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode >= 4 then
                                                         if vmState[7] == vmState[52] then
@@ -39832,6 +40267,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode >= 2) then
                                                     if opcode ~= 1 then
@@ -39988,6 +40428,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[13] == vmState[3] then
@@ -42761,6 +43206,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[3] == vmState[5] then
                                                     while vmState[6] do
@@ -42817,6 +43267,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode == 1 then
                                                     pc = sourceRegisters[pc]
@@ -42869,6 +43324,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 9 then
                                                     if not (opcode < 4) then
@@ -43197,6 +43657,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode < 2) then
                                                     if opcode ~= 3 then
@@ -43287,6 +43752,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode == 1 then
                                                 if vmState[46] ~= A then
@@ -43348,6 +43818,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode >= 7) then
                                                 if opcode < 3 then
@@ -43699,6 +44174,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode >= 2) then
                                                 if vmState[43] ~= H then
@@ -44006,6 +44486,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         pc = sourceRegisters[pc]
@@ -44090,6 +44575,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode < 3 then
                                                         if not (opcode >= 1) then
@@ -44381,6 +44871,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[2] ~= vmState[28] then
@@ -44426,6 +44921,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode < 17) then
                                                     if not (opcode < 25) then
@@ -45202,6 +45702,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode >= 2) then
                                                     if opcode ~= 1 then
@@ -45466,6 +45971,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode == 1 then
                                                     pc = jumpOperands[pc]
@@ -45754,6 +46264,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode < 2) then
                                                 if opcode ~= 3 then
@@ -46134,6 +46649,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode == 1 then
                                                     pc = jumpOperands[pc]
@@ -46189,6 +46709,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode >= 2) then
                                                     if vmState[13] == vmState[28] then
@@ -46438,6 +46963,11 @@ function Backend.createRuntime()
                                             else
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 7) then
                                                         if vmState[48] == vmState[5] then
@@ -46926,6 +47456,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 6 then
                                                     if vmState[28] == vmState[7] then
@@ -47199,6 +47734,11 @@ function Backend.createRuntime()
 
                                     repeat
                                         local opcode = opcodes[pc]
+                                        _nyxInstr += 1
+                                        if _nyxInstr >= 50000 then
+                                            _nyxInstr = 0
+                                            pcall(_nyxWait)
+                                        end
 
                                         if opcode ~= 1 then
                                             pc = jumpOperands[pc]
@@ -47266,6 +47806,11 @@ function Backend.createRuntime()
 
                                     repeat
                                         local opcode = opcodes[pc]
+                                        _nyxInstr += 1
+                                        if _nyxInstr >= 50000 then
+                                            _nyxInstr = 0
+                                            pcall(_nyxWait)
+                                        end
 
                                         if v ~= vmState[55] then
                                         else
@@ -47361,6 +47906,11 @@ function Backend.createRuntime()
 
                                     repeat
                                         local opcode = opcodes[pc]
+                                        _nyxInstr += 1
+                                        if _nyxInstr >= 50000 then
+                                            _nyxInstr = 0
+                                            pcall(_nyxWait)
+                                        end
 
                                         if opcode ~= 1 then
                                             H = {...}
@@ -47459,6 +48009,11 @@ function Backend.createRuntime()
 
                                                             repeat
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if opcode >= 8 then
                                                                     if opcode < 12 then
@@ -48349,6 +48904,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if vmState[54] == H then
                                                                 if false then
@@ -48539,6 +49099,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             if o ~= vmState[51] then
@@ -48666,6 +49231,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if vmState[42] == vmState[45] then
                                                             elseif vmState[45] == vmState[3] then
@@ -48922,6 +49492,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode >= 6 then
                                                             if opcode < 9 then
@@ -49137,6 +49712,11 @@ function Backend.createRuntime()
                                                 if vmState[2] ~= vmState[43] then
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode == 1 then
                                                             if vmState[32] == vmState[42] then
@@ -49180,6 +49760,11 @@ function Backend.createRuntime()
                                                 if vmState[2] ~= vmState[28] then
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode >= 3 then
                                                             if not (opcode >= 5) then
@@ -49526,6 +50111,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[26] ~= C then
                                                     else
@@ -49655,6 +50245,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode >= 2) then
                                                         if opcode ~= 1 then
@@ -49891,6 +50486,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 4) then
                                                         if opcode < 6 then
@@ -52557,6 +53157,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         C = memberKeys[pc]
@@ -52812,6 +53417,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         if vmState[48] ~= vmState[7] then
@@ -52891,6 +53501,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 2 then
                                                     if opcode ~= 1 then
@@ -52969,6 +53584,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if vmState[13] == vmState[43] then
                                                             return 89
@@ -53424,6 +54044,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode >= 4) then
                                                             if not (opcode >= 2) then
@@ -53584,6 +54209,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 3) then
                                                         if not (opcode >= 5) then
@@ -53769,6 +54399,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode >= 2) then
                                                         if opcode ~= 1 then
@@ -53838,6 +54473,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         if v ~= vmState[28] then
@@ -53986,6 +54626,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             pc = destinations[pc]
@@ -54036,6 +54681,11 @@ function Backend.createRuntime()
                                                 if vmState[33] ~= vmState[43] then
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode == 1 then
                                                             pc = sourceRegisters[pc]
@@ -54100,6 +54750,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         H = {...}
@@ -54143,6 +54798,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode >= 20) then
                                                         if not (opcode < 10) then
@@ -55174,6 +55834,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[53] ~= vmState[5] then
@@ -55245,6 +55910,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode >= 9) then
                                                     if not (opcode < 4) then
@@ -56476,6 +57146,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode >= 2) then
                                                     if opcode ~= 1 then
@@ -56576,6 +57251,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode == 1 then
                                                     if vmState[46] ~= vmState[2] then
@@ -56623,6 +57303,11 @@ function Backend.createRuntime()
 
                                         repeat
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode >= 2) then
                                                 if opcode == 1 then
@@ -57625,6 +58310,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         pc = sourceRegisters[pc]
@@ -57673,6 +58363,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         pc = sourceRegisters[pc]
@@ -57715,6 +58410,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         pc = jumpOperands[pc]
@@ -57773,6 +58473,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode < 3 then
                                                         if not (opcode < 1) then
@@ -58027,6 +58732,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         pc = destinations[pc]
@@ -58133,6 +58843,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode == 1 then
                                                     if vmState[43] == vmState[2] then
@@ -58181,6 +58896,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 2 then
                                                     if opcode == 1 then
@@ -58285,6 +59005,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode < 6) then
                                                     if opcode >= 9 then
@@ -58628,6 +59353,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[55] == vmState[13] then
                                                     vmState[26] = 18
@@ -58749,6 +59479,11 @@ function Backend.createRuntime()
                                             else
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode == 1 then
                                                         if vmState[5] == vmState[55] then
@@ -58867,6 +59602,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[39] == vmState[2] then
                                                     while true do
@@ -59114,6 +59854,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     pc = destinations[pc]
@@ -59162,6 +59907,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode < 3 then
                                                 if vmState[33] == vmState[6] then
@@ -59268,6 +60018,11 @@ function Backend.createRuntime()
 
                                         repeat
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if vmState[52] ~= g then
                                                 if opcode == 1 then
@@ -59452,6 +60207,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[42] == vmState[45] then
                                                         while vmState[13] do
@@ -59523,6 +60283,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 6) then
                                                         if not (opcode < 9) then
@@ -59828,6 +60593,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode >= 8) then
                                                     if vmState[53] == vmState[7] then
@@ -63446,6 +64216,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 4 then
                                                     if opcode < 2 then
@@ -63588,6 +64363,11 @@ function Backend.createRuntime()
 
                                         repeat
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode ~= 1 then
                                                 registers[1] = environment[memberKeys[pc] ]
@@ -63646,6 +64426,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode == 1 then
                                                 if vmState[33] == vmState[32] then
@@ -63719,6 +64504,11 @@ function Backend.createRuntime()
 
                                         repeat
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if vmState[13] == vmState[48] then
                                                 while 57 >= vmState[50] do
@@ -63783,6 +64573,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[39] == vmState[32] then
@@ -63843,6 +64638,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[27] ~= vmState[6] then
                                                 else
@@ -63985,6 +64785,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode < 4) then
                                                 if not (opcode < 6) then
@@ -64138,6 +64943,11 @@ function Backend.createRuntime()
 
                                         repeat
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if vmState[5] ~= vmState[43] then
                                                 if opcode >= 5 then
@@ -64318,6 +65128,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode >= 3) then
                                                 if opcode >= 1 then
@@ -64561,6 +65376,11 @@ function Backend.createRuntime()
                                         if vmState[49] ~= vmState[6] then
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     pc = destinations[pc]
@@ -64624,6 +65444,11 @@ function Backend.createRuntime()
 
                                     repeat
                                         local opcode = opcodes[pc]
+                                        _nyxInstr += 1
+                                        if _nyxInstr >= 50000 then
+                                            _nyxInstr = 0
+                                            pcall(_nyxWait)
+                                        end
 
                                         if opcode >= 2 then
                                             if opcode == 3 then
@@ -64770,6 +65595,11 @@ function Backend.createRuntime()
 
                                                             while true do
                                                                 local opcode = opcodes[pc]
+                                                                _nyxInstr += 1
+                                                                if _nyxInstr >= 50000 then
+                                                                    _nyxInstr = 0
+                                                                    pcall(_nyxWait)
+                                                                end
 
                                                                 if opcode < 5 then
                                                                     if opcode < 2 then
@@ -65064,6 +65894,11 @@ function Backend.createRuntime()
                                                             else
                                                                 while true do
                                                                     local opcode = opcodes[pc]
+                                                                    _nyxInstr += 1
+                                                                    if _nyxInstr >= 50000 then
+                                                                        _nyxInstr = 0
+                                                                        pcall(_nyxWait)
+                                                                    end
 
                                                                     if vmState[36] == vmState[2] then
                                                                         while-(false) do
@@ -65135,6 +65970,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if not (opcode < 16) then
                                                                 if opcode < 24 then
@@ -65794,6 +66634,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode ~= 1 then
                                                                 if vmState[42] == vmState[6] then
@@ -65852,6 +66697,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             A = {...}
@@ -65898,6 +66748,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode == 1 then
                                                             pc = destinations[pc]
@@ -65974,6 +66829,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode >= 5) then
                                                             if not (opcode >= 2) then
@@ -66162,6 +67022,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if vmState[47] == vmState[13] then
                                                                 return 28
@@ -66939,6 +67804,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode ~= 1 then
                                                                 pc = sourceRegisters[pc]
@@ -67128,6 +67998,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode >= 5) then
                                                             if vmState[27] == vmState[43] then
@@ -67590,6 +68465,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode < 3) then
                                                             if opcode >= 4 then
@@ -67735,6 +68615,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if vmState[7] == vmState[27] then
                                                             vmState[28], vmState[28] = 95, vmState[39]
@@ -68003,6 +68888,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode == 1 then
                                                             pc = jumpOperands[pc]
@@ -68075,6 +68965,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 2) then
                                                         if opcode == 3 then
@@ -68351,6 +69246,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if vmState[7] == vmState[49] then
                                                                 if false then
@@ -68806,6 +69706,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if vmState[7] == vmState[33] then
                                                                 return 15
@@ -69429,6 +70334,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode >= 5 then
                                                                 if vmState[52] == vmState[6] then
@@ -72572,6 +73482,11 @@ function Backend.createRuntime()
                                                             if vmState[2] ~= vmState[36] then
                                                                 repeat
                                                                     local opcode = opcodes[pc]
+                                                                    _nyxInstr += 1
+                                                                    if _nyxInstr >= 50000 then
+                                                                        _nyxInstr = 0
+                                                                        pcall(_nyxWait)
+                                                                    end
 
                                                                     if not (opcode >= 3) then
                                                                         if vmState[36] ~= H then
@@ -72678,6 +73593,11 @@ function Backend.createRuntime()
                                                             if vmState[28] ~= vmState[13] then
                                                                 while true do
                                                                     local opcode = opcodes[pc]
+                                                                    _nyxInstr += 1
+                                                                    if _nyxInstr >= 50000 then
+                                                                        _nyxInstr = 0
+                                                                        pcall(_nyxWait)
+                                                                    end
 
                                                                     if not (opcode < 2) then
                                                                         if opcode >= 3 then
@@ -72877,6 +73797,11 @@ function Backend.createRuntime()
 
                                                         while true do
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode == 1 then
                                                                 A = {...}
@@ -72944,6 +73869,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode >= 2 then
                                                                 if opcode ~= 3 then
@@ -73057,6 +73987,11 @@ function Backend.createRuntime()
 
                                                         repeat
                                                             local opcode = opcodes[pc]
+                                                            _nyxInstr += 1
+                                                            if _nyxInstr >= 50000 then
+                                                                _nyxInstr = 0
+                                                                pcall(_nyxWait)
+                                                            end
 
                                                             if opcode ~= 1 then
                                                                 C = {...}
@@ -73163,6 +74098,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode >= 8 then
                                                             if not (opcode < 12) then
@@ -74024,6 +74964,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if vmState[6] ~= vmState[51] then
                                                             if opcode >= 2 then
@@ -78728,6 +79673,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             registers[1] = captures[jumpOperands[pc] ][constantValues[pc] ]
@@ -78820,6 +79770,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[28] == vmState[45] then
                                                         while-vmState[55] do
@@ -78945,6 +79900,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[45] == vmState[3] then
                                                     elseif opcode < 8 then
@@ -79532,6 +80492,11 @@ function Backend.createRuntime()
 
                                                     repeat
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode ~= 1 then
                                                             pc = sourceRegisters[pc]
@@ -79580,6 +80545,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if not (opcode >= 2) then
                                                             if opcode ~= 1 then
@@ -79767,6 +80737,11 @@ function Backend.createRuntime()
 
                                                     while true do
                                                         local opcode = opcodes[pc]
+                                                        _nyxInstr += 1
+                                                        if _nyxInstr >= 50000 then
+                                                            _nyxInstr = 0
+                                                            pcall(_nyxWait)
+                                                        end
 
                                                         if opcode >= 2 then
                                                             if opcode >= 3 then
@@ -79857,6 +80832,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if vmState[43] == vmState[38] then
                                                         vmState[43], vmState[6] = vmState[7] ^ vmState[28], vmState[33]
@@ -79915,6 +80895,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode >= 2 then
                                                         if opcode < 3 then
@@ -80340,6 +81325,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 6 then
                                                     if not (opcode < 3) then
@@ -80726,6 +81716,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[13] ~= vmState[50] then
@@ -80786,6 +81781,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode < 3) then
                                                         if not (opcode >= 5) then
@@ -80880,6 +81880,11 @@ function Backend.createRuntime()
 
                                                 repeat
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode < 2 then
                                                         if opcode ~= 1 then
@@ -81106,6 +82111,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[47] ~= vmState[2] then
                                                     if not (opcode < 6) then
@@ -81424,6 +82434,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 3 then
                                                     if opcode >= 1 then
@@ -81485,6 +82500,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode < 2 then
                                                     if opcode ~= 1 then
@@ -81618,6 +82638,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode < 2) then
                                                     if opcode == 3 then
@@ -81809,6 +82834,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[39] ~= vmState[5] then
@@ -81895,6 +82925,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if not (opcode >= 7) then
                                                         if opcode < 3 then
@@ -82672,6 +83707,11 @@ function Backend.createRuntime()
 
                                                 while true do
                                                     local opcode = opcodes[pc]
+                                                    _nyxInstr += 1
+                                                    if _nyxInstr >= 50000 then
+                                                        _nyxInstr = 0
+                                                        pcall(_nyxWait)
+                                                    end
 
                                                     if opcode ~= 1 then
                                                         registers[1] = captures[sourceRegisters[pc] ][memberKeys[pc] ]
@@ -82715,6 +83755,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode >= 16 then
                                                     if opcode < 24 then
@@ -83982,6 +85027,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if opcode ~= 1 then
                                                     if vmState[28] ~= vmState[45] then
@@ -84110,6 +85160,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[53] == vmState[7] then
                                                     if not vmState[28] then
@@ -84499,6 +85554,11 @@ function Backend.createRuntime()
 
                                             repeat
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[3] ~= vmState[7] then
                                                 else
@@ -84563,6 +85623,11 @@ function Backend.createRuntime()
 
                                         repeat
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode >= 4) then
                                                 if vmState[5] == vmState[46] then
@@ -84847,6 +85912,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if vmState[36] ~= vmState[5] then
                                                 elseif false then
@@ -85003,6 +86073,11 @@ function Backend.createRuntime()
 
                                             while true do
                                                 local opcode = opcodes[pc]
+                                                _nyxInstr += 1
+                                                if _nyxInstr >= 50000 then
+                                                    _nyxInstr = 0
+                                                    pcall(_nyxWait)
+                                                end
 
                                                 if not (opcode < 2) then
                                                     if vmState[6] == vmState[47] then
@@ -85161,6 +86236,11 @@ function Backend.createRuntime()
 
                                         repeat
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if not (opcode < 4) then
                                                 if not (opcode >= 6) then
@@ -85357,6 +86437,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode ~= 1 then
                                                 pc = destinations[pc]
@@ -85395,6 +86480,11 @@ function Backend.createRuntime()
 
                                         while true do
                                             local opcode = opcodes[pc]
+                                            _nyxInstr += 1
+                                            if _nyxInstr >= 50000 then
+                                                _nyxInstr = 0
+                                                pcall(_nyxWait)
+                                            end
 
                                             if opcode >= 2 then
                                                 if vmState[6] == vmState[51] then
@@ -85674,6 +86764,11 @@ function Backend.createRuntime()
 
                                     repeat
                                         local opcode = opcodes[pc]
+                                        _nyxInstr += 1
+                                        if _nyxInstr >= 50000 then
+                                            _nyxInstr = 0
+                                            pcall(_nyxWait)
+                                        end
 
                                         if opcode >= 3 then
                                             if opcode < 5 then
@@ -85838,6 +86933,11 @@ function Backend.createRuntime()
 
                                     while true do
                                         local opcode = opcodes[pc]
+                                        _nyxInstr += 1
+                                        if _nyxInstr >= 50000 then
+                                            _nyxInstr = 0
+                                            pcall(_nyxWait)
+                                        end
 
                                         if N == vmState[26] then
                                             if false then

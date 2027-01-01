@@ -458,6 +458,8 @@ end
 
 if not okBoot then
 	warn('[nyx] failed to boot: ' .. tostring(errBoot))
+else
+	print('[nyx] ' .. build .. ' booted')
 end
 
 --//=================================\\--
