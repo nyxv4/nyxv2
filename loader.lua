@@ -130,9 +130,16 @@ if likelyRivals and not getgenv().NyxConsoleGuard then
 			if noisy(message) then clearSoon() end
 		end)
 	end)
+	-- capture every script error to a file so failures can be diagnosed
+	-- after the fact (crash wipes console state)
+	local errFile = 'nyxv2/script_errors.txt'
 	pcall(function()
 		game:GetService('ScriptContext').Error:Connect(function(message, trace)
 			if noisy(message) or noisy(trace) then clearSoon() end
+			if type(appendfile) == 'function' then
+				pcall(appendfile, errFile,
+					os.date('%H:%M:%S') .. ' | ' .. tostring(message) .. ' | ' .. tostring(trace) .. '\n')
+			end
 		end)
 	end)
 	-- engine-side errors (MaterialService, asset fetch) never fire MessageOut
@@ -507,6 +514,27 @@ if not build then
 	writefile(BuildFile, build)
 end
 getgenv().NyxBuild = build
+
+-- memory heartbeat: native crashes leave no lua trace, so log heap usage
+-- every 20s - the last entries before a crash show the leak rate
+task.spawn(function()
+	local memFile = Folder .. '/memlog.txt'
+	pcall(function() writefile(memFile, '') end)
+	while true do
+		task.wait(20)
+		if getgenv().NyxGen ~= gen then break end
+		pcall(function()
+			local heap = math.floor(collectgarbage('count') / 1024)
+			local total = '?'
+			pcall(function()
+				total = math.floor(game:GetService('Stats'):GetTotalMemoryUsageMb())
+			end)
+			if type(appendfile) == 'function' then
+				appendfile(memFile, os.date('%H:%M:%S') .. ' luaheap=' .. heap .. 'MB total=' .. total .. 'MB\n')
+			end
+		end)
+	end
+end)
 
 local target, chunk = Folder..'/src/ue.lua', 'nyx-ue'
 if build == 'Yabujin' then
