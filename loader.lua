@@ -377,51 +377,107 @@ if not build then
 	end
 
 	if parented and gui.Parent then
+		local accent = Color3.fromRGB(139, 92, 246)
+		local accent2 = Color3.fromRGB(56, 189, 248)
+
 		local frame = Instance.new('Frame')
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.Position = UDim2.fromScale(0.5, 0.5)
-		frame.Size = UDim2.fromOffset(300, 150)
-		frame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+		frame.Size = UDim2.fromOffset(380, 210)
+		frame.BackgroundColor3 = Color3.fromRGB(13, 13, 18)
 		frame.BorderSizePixel = 0
+		frame.ClipsDescendants = true
 		frame.Parent = gui
-		Instance.new('UICorner', frame).CornerRadius = UDim.new(0, 8)
-		local stroke = Instance.new('UIStroke')
-		stroke.Color = Color3.fromRGB(60, 60, 72)
-		stroke.Parent = frame
+		Instance.new('UICorner', frame).CornerRadius = UDim.new(0, 10)
+		local frameStroke = Instance.new('UIStroke')
+		frameStroke.Color = Color3.fromRGB(46, 46, 58)
+		frameStroke.Thickness = 1
+		frameStroke.Parent = frame
+		local bg = Instance.new('UIGradient')
+		bg.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 22, 30)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 11, 16)),
+		})
+		bg.Rotation = 90
+		bg.Parent = frame
+
+		local bar = Instance.new('Frame')
+		bar.Size = UDim2.new(1, 0, 0, 3)
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = Color3.new(1, 1, 1)
+		bar.Parent = frame
+		local barGrad = Instance.new('UIGradient')
+		barGrad.Color = ColorSequence.new(accent, accent2)
+		barGrad.Parent = bar
 
 		local title = Instance.new('TextLabel')
 		title.Size = UDim2.new(1, 0, 0, 30)
-		title.Position = UDim2.fromOffset(0, 14)
+		title.Position = UDim2.fromOffset(0, 22)
 		title.BackgroundTransparency = 1
-		title.Text = 'NYX'
+		title.RichText = true
+		title.Text = '<font color="#8B5CF6">N</font><font color="#38BDF8">Y</font><font color="#FFFFFF">X</font>'
 		title.TextColor3 = Color3.fromRGB(255, 255, 255)
 		title.Font = Enum.Font.GothamBold
-		title.TextSize = 20
+		title.TextSize = 24
 		title.Parent = frame
 
 		local sub = Instance.new('TextLabel')
-		sub.Size = UDim2.new(1, 0, 0, 18)
-		sub.Position = UDim2.fromOffset(0, 44)
+		sub.Size = UDim2.new(1, 0, 0, 16)
+		sub.Position = UDim2.fromOffset(0, 56)
 		sub.BackgroundTransparency = 1
-		sub.Text = 'select a build'
-		sub.TextColor3 = Color3.fromRGB(140, 140, 150)
+		sub.Text = 'select a build to load'
+		sub.TextColor3 = Color3.fromRGB(120, 120, 135)
 		sub.Font = Enum.Font.Gotham
 		sub.TextSize = 12
 		sub.Parent = frame
 
 		local picked
-		local function addButton(text, xScale)
+		local function addButton(text, desc, xScale, btnAccent)
 			local b = Instance.new('TextButton')
 			b.AnchorPoint = Vector2.new(0.5, 0)
-			b.Position = UDim2.new(xScale, 0, 0, 86)
-			b.Size = UDim2.fromOffset(120, 44)
-			b.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
-			b.TextColor3 = Color3.fromRGB(235, 235, 235)
-			b.Font = Enum.Font.GothamBold
-			b.TextSize = 15
-			b.Text = text
+			b.Position = UDim2.new(xScale, 0, 0, 90)
+			b.Size = UDim2.fromOffset(160, 76)
+			b.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+			b.Text = ''
 			b.BorderSizePixel = 0
-			Instance.new('UICorner', b).CornerRadius = UDim.new(0, 6)
+			b.AutoButtonColor = false
+			local bCorner = Instance.new('UICorner', b)
+			bCorner.CornerRadius = UDim.new(0, 8)
+			local bStroke = Instance.new('UIStroke')
+			bStroke.Color = Color3.fromRGB(48, 48, 62)
+			bStroke.Thickness = 1
+			bStroke.Parent = b
+
+			local bTitle = Instance.new('TextLabel')
+			bTitle.Size = UDim2.new(1, 0, 0, 26)
+			bTitle.Position = UDim2.fromOffset(0, 14)
+			bTitle.BackgroundTransparency = 1
+			bTitle.Text = text
+			bTitle.TextColor3 = btnAccent
+			bTitle.Font = Enum.Font.GothamBold
+			bTitle.TextSize = 17
+			bTitle.Parent = b
+
+			local bDesc = Instance.new('TextLabel')
+			bDesc.Size = UDim2.new(1, -16, 0, 26)
+			bDesc.Position = UDim2.fromOffset(8, 42)
+			bDesc.BackgroundTransparency = 1
+			bDesc.Text = desc
+			bDesc.TextColor3 = Color3.fromRGB(110, 110, 125)
+			bDesc.Font = Enum.Font.Gotham
+			bDesc.TextSize = 11
+			bDesc.TextWrapped = true
+			bDesc.Parent = b
+
+			b.MouseEnter:Connect(function()
+				b.BackgroundColor3 = Color3.fromRGB(32, 32, 44)
+				bStroke.Color = btnAccent
+			end)
+			b.MouseLeave:Connect(function()
+				b.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+				bStroke.Color = Color3.fromRGB(48, 48, 62)
+			end)
+
 			local function pick()
 				picked = text
 			end
@@ -429,8 +485,18 @@ if not build then
 			b.MouseButton1Click:Connect(pick)
 			b.Parent = frame
 		end
-		addButton('UE', 0.28)
-		addButton('Yabujin', 0.72)
+		addButton('UE', 'unnamed enhancements', 0.27, accent)
+		addButton('Yabujin', 'kicia build', 0.73, accent2)
+
+		local footer = Instance.new('TextLabel')
+		footer.Size = UDim2.new(1, 0, 0, 14)
+		footer.Position = UDim2.new(0, 0, 1, -20)
+		footer.BackgroundTransparency = 1
+		footer.Text = 'nyx'
+		footer.TextColor3 = Color3.fromRGB(70, 70, 84)
+		footer.Font = Enum.Font.Gotham
+		footer.TextSize = 10
+		footer.Parent = frame
 
 		repeat task.wait() until picked or getgenv().NyxGen ~= gen
 		build = picked
