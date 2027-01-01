@@ -135,6 +135,14 @@ if likelyRivals and not getgenv().NyxConsoleGuard then
 			if noisy(message) or noisy(trace) then clearSoon() end
 		end)
 	end)
+	-- engine-side errors (MaterialService, asset fetch) never fire MessageOut
+	-- or ScriptContext.Error, so they can only be removed by periodic clears
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			clear()
+		end
+	end)
 	clear()
 end
 
@@ -441,39 +449,54 @@ else
 	clearUeState()
 end
 
+local StatusFile = Folder .. '/status.txt'
+local function stage(msg)
+	nyxStatus(msg)
+	pcall(function() writefile(StatusFile, tostring(msg) .. '\n') end)
+end
+
 local function loadTarget()
 	return pcall(function()
+		stage(build .. ': downloading')
 		local src = downloadFile(target)
 		-- native-compiling a ~500k-line chunk can exceed the executor's script
 		-- budget or fault its compiler; the VM works identically without it
 		src = src:gsub('%-%-!native', '--', 1)
-		getgenv().NyxRuntime = loadstring(src, chunk)()
+		stage(build .. ': compiling')
+		local fn, cerr = loadstring(src, chunk)
+		if not fn then error(cerr or 'loadstring returned nil') end
+		stage(build .. ': running')
+		getgenv().NyxRuntime = fn()
 	end)
 end
 
-nyxStatus('loading ' .. build .. '...')
-local okBoot, errBoot = loadTarget()
-if not okBoot then
-	-- a truncated/corrupt cached download survives forever otherwise -
-	-- drop it and refetch once before giving up
-	pcall(function() delfile(target) end)
-	okBoot, errBoot = loadTarget()
-end
-
-if okBoot and build == 'UE' then
-	local runtime = getgenv().NyxRuntime
-	if type(runtime) == 'table' and (runtime.error ~= nil or runtime.status == 'error' or runtime.stopped == true) then
-		okBoot = false
-		errBoot = runtime.error or runtime.status or 'UE stopped during boot'
+-- spawn the boot: executor main threads can be non-resumable for task.wait,
+-- and a spawned thread also isolates the build's 15s-timeout from the loader
+task.spawn(function()
+	local okBoot, errBoot = loadTarget()
+	if not okBoot then
+		-- a truncated/corrupt cached download survives forever otherwise -
+		-- drop it and refetch once before giving up
+		pcall(function() delfile(target) end)
+		okBoot, errBoot = loadTarget()
 	end
-end
 
-if not okBoot then
-	nyxLastStatus = 'failed to boot: ' .. tostring(errBoot)
-	warn('[nyx] failed to boot: ' .. tostring(errBoot))
-else
-	nyxStatus(build .. ' booted')
-end
+	if okBoot and build == 'UE' then
+		local runtime = getgenv().NyxRuntime
+		if type(runtime) == 'table' and (runtime.error ~= nil or runtime.status == 'error' or runtime.stopped == true) then
+			okBoot = false
+			errBoot = runtime.error or runtime.status or 'UE stopped during boot'
+		end
+	end
+
+	if not okBoot then
+		nyxLastStatus = 'failed to boot: ' .. tostring(errBoot)
+		pcall(function() writefile(StatusFile, 'FAILED: ' .. tostring(errBoot)) end)
+		warn('[nyx] failed to boot: ' .. tostring(errBoot))
+	else
+		stage(build .. ' booted')
+	end
+end)
 
 --//=================================\\--
 --||     Configs folder + import     ||--

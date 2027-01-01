@@ -18,6 +18,15 @@ local _nyxWait = type(task) == 'table' and task.wait or nil
 local _nyxClock = os and os.clock or nil
 local _nyxLastYield = _nyxClock and _nyxClock() or 0
 
+-- vm environment compat: the interpreter below captures getfenv, setfenv,
+-- unpack and load from this chunk's globals. executors without a lua 5.1
+-- compat layer leave them nil and every interpreted fetch then resolves to
+-- nil, killing the boot with 'attempt to call a nil value'. safe fallbacks:
+getfenv = getfenv or function() return getgenv() end
+setfenv = setfenv or function() end
+unpack = unpack or table.unpack
+load = load or loadstring
+
 -- capability workaround: the 'Instance' class userdata is PluginSecurity-tagged.
 -- executors that strip thread caps after sandboxed game calls make every later
 -- index/call on it fail. This file-scope shadow re-raises identity on each
@@ -105,6 +114,11 @@ local function runApplication()
         control.error = result
         control.status = 'error'
         control.stopped = true
+        pcall(function()
+            if type(writefile) == 'function' then
+                writefile('nyxv2/ue_error.txt', tostring(result))
+            end
+        end)
 
         local failedLibrary = rawget(sharedEnv, 'Library')
 
@@ -133,6 +147,17 @@ local function runApplication()
     control.elapsed = os.clock() - control.started
 
     local applicationLibrary = rawget(sharedEnv, 'Library')
+
+    pcall(function()
+        if type(writefile) == 'function' then
+            local gui = type(applicationLibrary) == 'table' and applicationLibrary.ScreenGui or nil
+            writefile('nyxv2/ue_boot.txt', 'status=' .. tostring(control.status)
+                .. ' elapsed=' .. tostring(control.elapsed)
+                .. ' library=' .. type(applicationLibrary)
+                .. ' screengui=' .. tostring(gui ~= nil)
+                .. ' guiparent=' .. tostring(gui and gui.Parent))
+        end
+    end)
 
     -- Do NOT stop the whole script when ScreenGui is destroyed/toggled.
     -- Linoria open/close GUI (Toggle) can fire Destroying or reparent UI;
