@@ -26,6 +26,9 @@ getfenv = getfenv or function() return getgenv() end
 setfenv = setfenv or function() end
 unpack = unpack or table.unpack
 load = load or loadstring
+getrenv = getrenv or function() return getfenv() end
+cloneref = cloneref or function(o) return o end
+clonefunction = clonefunction or clonefunc or function(f) return f end
 
 -- capability workaround: the 'Instance' class userdata is PluginSecurity-tagged.
 -- executors that strip thread caps after sandboxed game calls make every later
@@ -4078,7 +4081,9 @@ function Native.drawing(captures)
                 local copy = {}
                 for k, v in pairs(env) do copy[k] = v end
                 copy.Instance = Instance
-                return copy
+                -- executors may expose getrenv() globals behind __index only,
+                -- which leaves pairs() nothing to copy - delegate the rest
+                return setmetatable(copy, { __index = env })
             end)(getrenv())
             local value014 = value013.math.pi
             local value015 = value013.math.huge
