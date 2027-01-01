@@ -48,12 +48,8 @@ if likelyRivals and not getgenv().NyxCloudGuardV2 then
 	end
 	game.DescendantAdded:Connect(guard)
 	task.defer(enforceClouds)
-	task.spawn(function()
-		while true do
-			task.wait(5)
-			enforceClouds()
-		end
-	end)
+	task.delay(5, enforceClouds)
+	task.delay(15, enforceClouds)
 end
 
 if likelyRivals and not getgenv().NyxReplicateDrain then
@@ -93,10 +89,15 @@ if likelyRivals and not getgenv().NyxConsoleGuard then
 		'Remote event invocation discarded for ReplicatedStorage.Remotes.Replication.Fighter.Replicate',
 		'Failed to load MaterialService.',
 		'PBR textures may not be visible in game.',
+		'Maximum event re-entrancy depth exceeded for ScriptContext.Error',
 	}
 	local clearing = false
 	local function noisy(message)
 		message = tostring(message)
+		if message:find('LocalScript3', 1, true)
+			and (message:find('LPH:', 1, true) or message:find('ReplicatedFirst', 1, true)) then
+			return true
+		end
 		for _, text in noise do
 			if message:find(text, 1, true) then return true end
 		end
@@ -116,6 +117,11 @@ if likelyRivals and not getgenv().NyxConsoleGuard then
 	pcall(function()
 		logService.MessageOut:Connect(function(message)
 			if noisy(message) then clearSoon() end
+		end)
+	end)
+	pcall(function()
+		game:GetService('ScriptContext').Error:Connect(function(message, trace)
+			if noisy(message) or noisy(trace) then clearSoon() end
 		end)
 	end)
 	clear()
@@ -144,8 +150,8 @@ local AutoLoad = true -- writes an autoexec stub so the script re-injects on eve
 --\\=================================//--
 --
 -- The autoexec + teleport stubs set __NyxAuto so their reruns reboot the
--- saved build silently; a manual inject while a build is running unloads
--- it and reopens the picker - that's how you switch UE <-> Yabujin.
+-- saved build silently; a manual inject unloads any running build and
+-- reopens the picker - that's how you switch UE <-> Yabujin.
 
 local isAuto = getgenv().__NyxAuto == true
 getgenv().__NyxAuto = nil
@@ -175,10 +181,9 @@ local function unloadBuilds()
 	end
 end
 
-local forcePick = false
+local forcePick = not isAuto
 if getgenv().NyxExecuted then
 	unloadBuilds()
-	forcePick = not isAuto
 end
 getgenv().NyxExecuted = true
 getgenv().NyxGen = (getgenv().NyxGen or 0) + 1
@@ -285,9 +290,27 @@ end
 -- fault, so pcall can't guard it. Neuter every alias in each reachable env
 -- so neither this loader nor the builds' own identity calls reach the real
 -- implementation; Volcano's default thread caps are already elevated enough.
-local execName = identifyexecutor and select(2, pcall(identifyexecutor)) or ''
-execName = type(execName) == 'string' and execName:lower() or ''
-local identityBlocked = execName == 'volcano' or execName == 'electron'
+local execName = ''
+local function noteExecName(value)
+	if type(value) == 'string' and value ~= '' then
+		execName = execName ~= '' and execName .. ' ' .. value or value
+	end
+end
+if identifyexecutor then
+	local ok, name, version = pcall(identifyexecutor)
+	if ok then
+		noteExecName(name)
+		noteExecName(version)
+	end
+end
+if getexecutorname then
+	local ok, name = pcall(getexecutorname)
+	if ok then noteExecName(name) end
+end
+execName = execName:lower()
+local identityBlocked = execName:find('volcano', 1, true) ~= nil
+	or execName:find('electron', 1, true) ~= nil
+	or execName:find('potassium', 1, true) ~= nil
 if identityBlocked then
 	local noop = function() end
 	local envs = {_G, getgenv and getgenv()}
@@ -309,9 +332,9 @@ local setIdentity = not identityBlocked and (setthreadidentity or setidentity or
 	(syn and syn.set_thread_identity))
 if setIdentity then pcall(setIdentity, 8) end
 
--- build picker: the saved choice in nyxv2/build.txt is reused on every
--- rerun; the gui only opens on a first run or a manual inject on a
--- running build (forcePick). Defaults to UE when no gui container exists.
+-- build picker: manual injects always choose UE or Yabujin; autoexec and
+-- teleport reruns reuse the saved choice in nyxv2/build.txt. Defaults to
+-- UE when no gui container exists.
 local BuildFile = Folder .. '/build.txt'
 local build = (not forcePick and isfile(BuildFile)) and readfile(BuildFile) or nil
 if build ~= 'UE' and build ~= 'Yabujin' then build = nil end
@@ -410,11 +433,9 @@ end
 local function loadTarget()
 	return pcall(function()
 		local src = downloadFile(target)
-		if identityBlocked then
-			-- the same executors can die native-compiling a chunk this size -
-			-- strip the directive; the VM works identically without codegen
-			src = src:gsub('%-%-!native', '--', 1)
-		end
+		-- native-compiling a ~500k-line chunk can exceed the executor's script
+		-- budget or fault its compiler; the VM works identically without it
+		src = src:gsub('%-%-!native', '--', 1)
 		getgenv().NyxRuntime = loadstring(src, chunk)()
 	end)
 end

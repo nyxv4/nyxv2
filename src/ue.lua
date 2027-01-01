@@ -6,7 +6,6 @@
 ]]
 
 --!nocheck
---!native
 
 -- capability workaround: the 'Instance' class userdata is PluginSecurity-tagged.
 -- executors that strip thread caps after sandboxed game calls make every later
@@ -9351,8 +9350,15 @@ function Backend.createRuntime()
                                                         a = function(...)
                                                             local pc, A, registers, environment, C, k, v = 1, 1, vmState[10](registerCount), (vmState[30]())
                                                             local L, r, D, n, f
+                                                            local instructionBudget = 0
 
                                                             repeat
+                                                                instructionBudget += 1
+                                                                if instructionBudget >= 50000 then
+                                                                    instructionBudget = 0
+                                                                    if coroutine.isyieldable() then task.wait() end
+                                                                end
+
                                                                 local opcode = opcodes[pc]
 
                                                                 if opcode >= 4 then

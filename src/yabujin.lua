@@ -76910,7 +76910,11 @@ local function getewep()
     return nil
 end
 
-if hookfunction then
+local cosmeticHooksInstalled = false
+local function installCosmeticHooks()
+    if cosmeticHooksInstalled then return end
+    cosmeticHooksInstalled = true
+    if type(hookfunction) ~= 'function' then return end
     local rems = reps:FindFirstChild("Remotes")
     local drems = rems and rems:FindFirstChild("Data")
     local eqrem = drems and drems:FindFirstChild("EquipCosmetic")
@@ -76996,13 +77000,14 @@ if hookfunction then
     end
 
     -- Roblox colon calls use __namecall; hooking FireServer alone misses the game's equip UI.
-    if eqrem and hookmetamethod and getnamecallmethod then
+    if eqrem and type(hookmetamethod) == 'function' and type(getnamecallmethod) == 'function' and type(newcclosure) == 'function' then
         local hookState = getgenv().__PlexCosmeticEquipHook
         if not hookState then
             hookState = {}
             getgenv().__PlexCosmeticEquipHook = hookState
             local oldNamecall
-            oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+            pcall(function()
+                oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
                 if hookState.Remote == self and getnamecallmethod() == "FireServer" then
                     hookState.Calls = (hookState.Calls or 0) + 1
                     local handler = hookState.Handler
@@ -77015,6 +77020,7 @@ if hookfunction then
                 end
                 return oldNamecall(self, ...)
             end))
+            end)
         end
         hookState.Remote = eqrem
         hookState.Handler = handleCosmeticEquip
@@ -77026,21 +77032,23 @@ if hookfunction then
         end)
     end
 
-    if eqrem then
+    if eqrem and type(newcclosure) == 'function' then
         local directState = getgenv().__PlexCosmeticDirectHook
         if not directState then
             directState = {}
             getgenv().__PlexCosmeticDirectHook = directState
             local oldFireServer
-            oldFireServer = hookfunction(eqrem.FireServer, newcclosure(function(self, ...)
-                local handler = directState.Handler
-                if handler and (self == directState.Equip or self == directState.Fav or self == directState.Use) then
-                    local ok, handled = pcall(handler, self, {...})
-                    if ok and handled then return end
-                    if not ok then warn("[Plex Skins] Direct equip hook: " .. tostring(handled)) end
-                end
-                return oldFireServer(self, ...)
-            end))
+            pcall(function()
+                oldFireServer = hookfunction(eqrem.FireServer, newcclosure(function(self, ...)
+                    local handler = directState.Handler
+                    if handler and (self == directState.Equip or self == directState.Fav or self == directState.Use) then
+                        local ok, handled = pcall(handler, self, {...})
+                        if ok and handled then return end
+                        if not ok then warn("[Plex Skins] Direct equip hook: " .. tostring(handled)) end
+                    end
+                    return oldFireServer(self, ...)
+                end))
+            end)
         end
         directState.Equip, directState.Fav, directState.Use = eqrem, favrem, uirem
         directState.Handler = function(self, args)
@@ -78529,6 +78537,7 @@ end
 
 shared.LionCosmeticChanger = {
     SetUnlockAll = function(enabled)
+        if enabled == true then installCosmeticHooks() end
         unlockAllEnabled = enabled == true
         customCosmeticsRuntime:SetEquipSuspended(not unlockAllEnabled)
         if LionLibrary and LionLibrary.NativeUI then
@@ -78647,6 +78656,7 @@ shared.LionCosmeticChanger = {
     end,
     LoadEquipData = function(data)
         if type(data) ~= "table" then return end
+        installCosmeticHooks()
         table.clear(customCosmeticsRuntime.CachedEquip)
         table.clear(equip)
         table.clear(fcache)
@@ -78688,11 +78698,16 @@ shared.LionCosmeticChanger = {
         rebuildCosmeticLists()
         if cosmeticGuiState.Refresh then cosmeticGuiState.Refresh() end
     end,
-    Apply = applyCosmeticToWeapon,
+    Apply = function(...)
+        installCosmeticHooks()
+        return applyCosmeticToWeapon(...)
+    end,
     State = cosmeticGuiState
 }
 shared.LionCosmeticChanger.RegisterCustomCosmetic = function(definition)
-    return customCosmeticsRuntime:Register(definition)
+    local ok, result = customCosmeticsRuntime:Register(definition)
+    if ok then installCosmeticHooks() end
+    return ok, result
 end
 shared.LionCosmeticChanger.RemoveCustomCosmetic = function(key)
     return customCosmeticsRuntime:Remove(key)
@@ -78700,14 +78715,24 @@ end
 shared.LionCosmeticChanger.ListCustomCosmetics = function()
     return customCosmeticsRuntime:Serialize()
 end
-shared.LionCosmeticChanger.InjectCosmetic = function(name, amount) return customCosmeticsRuntime:Inject(name, amount) end
+shared.LionCosmeticChanger.InjectCosmetic = function(name, amount)
+    local ok, result = customCosmeticsRuntime:Inject(name, amount)
+    if ok then installCosmeticHooks() end
+    return ok, result
+end
 shared.LionCosmeticChanger.RemoveInjectedCosmetic = function(name) return customCosmeticsRuntime:RemoveInjected(name) end
-shared.LionCosmeticChanger.InjectBox = function(name, amount) return customCosmeticsRuntime:InjectBox(name, amount) end
+shared.LionCosmeticChanger.InjectBox = function(name, amount)
+    local ok, result = customCosmeticsRuntime:InjectBox(name, amount)
+    if ok then installCosmeticHooks() end
+    return ok, result
+end
 shared.LionCosmeticChanger.RemoveBox = function(name) return customCosmeticsRuntime:RemoveBox(name) end
 shared.LionCosmeticChanger.OpenBox = function(name, quantity, weapon) return customCosmeticsRuntime:OpenBox(name, quantity, weapon) end
 shared.LionCosmeticChanger.ListBoxes = function() return customCosmeticsRuntime:BoxNames() end
 shared.LionCosmeticChanger.SetSpecificOwnership = function(selections, unlocked)
-    return customCosmeticsRuntime:SetSpecificOwnership(selections, unlocked)
+    local ok, result = customCosmeticsRuntime:SetSpecificOwnership(selections, unlocked)
+    if ok and unlocked == true then installCosmeticHooks() end
+    return ok, result
 end
 mainapi:Clean(function()
     customCosmeticsRuntime.Alive = false
@@ -79211,6 +79236,7 @@ shared.LionCosmeticChanger.CascadeCatalog = function(kind, weapon, query)
     return sortByName(items)
 end
 shared.LionCosmeticChanger.CascadeEquip = function(weapon, name, kind)
+    installCosmeticHooks()
     assert(ilib.Items and ilib.Items[weapon], "Choose a valid weapon")
     if name and name ~= "None" then
         local data = assert(coss[name], "Cosmetic no longer exists")
@@ -80137,7 +80163,7 @@ run(function()
             local now = os.clock()
             if now < viewmodelSyncNext then return end
             viewmodelSyncNext = now + 1.5
-            syncViewModelArms()
+            pcall(syncViewModelArms)
         end)
         table.insert(rootConnections, connection)
     end
@@ -81366,8 +81392,10 @@ return function(runtime,library)
         end
         main.BackgroundTransparency=0.45
         task.spawn(function()
-            while gui.Parent and not library.Unloaded do
-                for _,d in ipairs(main:GetDescendants()) do glass(d) end
+            while gui.Parent and main.Parent and not library.Unloaded do
+                pcall(function()
+                    for _,d in ipairs(main:GetDescendants()) do glass(d) end
+                end)
                 task.wait(0.7)
             end
         end)
@@ -82146,6 +82174,7 @@ return function(runtime,library)
             local sc_unlockAll = false
             local sc_selectedWeapon, sc_selectedType = nil, "Skin"
             local sc_conns, sc_restores = {}, {}
+            local sc_hooked = false
             local function sc_track(c) sc_conns[#sc_conns+1]=c; return c end
 
             -- 保存
@@ -82276,38 +82305,42 @@ return function(runtime,library)
 
             -- フック
             local function hookAll_sc()
+                if sc_hooked then return end
+                sc_hooked = true
                 -- PlayerData
                 pcall(function()
                     local oldGet = data_ctrl_sc.Get
-                    local function newGet(self, data_key)
-                        local original = oldGet(self, data_key)
-                        if not sc_enabled then return original end
-                        if data_key=="CosmeticInventory" then
-                            if not sc_unlockAll then return original end
-                            local inv = type(original)=="table" and table.clone(original) or {}
-                            for cosmetic_name, cosmetic_data in pairs(cosmetic_lib_sc.Cosmetics) do
-                                if inv[cosmetic_name]==nil
-                                    and not cosmetic_name:find("MISSING_")
-                                    and cosmetic_data.Type~="Finisher"
-                                then inv[cosmetic_name]=true end
-                            end
-                            return inv
-                        end
-                        if data_key=="FavoritedCosmetics" then
-                            local fav = type(original)=="table" and table.clone(original) or {}
-                            for weapon_name, weapon_favs in pairs(sc_favorites) do
-                                fav[weapon_name] = fav[weapon_name] or {}
-                                for cosmetic_name, is_fav in pairs(weapon_favs) do
-                                    fav[weapon_name][cosmetic_name]=is_fav
+                    if type(oldGet) == 'function' then
+                        local function newGet(self, data_key)
+                            local original = oldGet(self, data_key)
+                            if not sc_enabled then return original end
+                            if data_key=="CosmeticInventory" then
+                                if not sc_unlockAll then return original end
+                                local inv = type(original)=="table" and table.clone(original) or {}
+                                for cosmetic_name, cosmetic_data in pairs(cosmetic_lib_sc.Cosmetics) do
+                                    if inv[cosmetic_name]==nil
+                                        and not cosmetic_name:find("MISSING_")
+                                        and cosmetic_data.Type~="Finisher"
+                                    then inv[cosmetic_name]=true end
                                 end
+                                return inv
                             end
-                            return fav
+                            if data_key=="FavoritedCosmetics" then
+                                local fav = type(original)=="table" and table.clone(original) or {}
+                                for weapon_name, weapon_favs in pairs(sc_favorites) do
+                                    fav[weapon_name] = fav[weapon_name] or {}
+                                    for cosmetic_name, is_fav in pairs(weapon_favs) do
+                                        fav[weapon_name][cosmetic_name]=is_fav
+                                    end
+                                end
+                                return fav
+                            end
+                            return original
                         end
-                        return original
-                    end
-                    data_ctrl_sc.Get = newGet
-                    sc_restores[#sc_restores+1] = function()
-                        if data_ctrl_sc.Get==newGet then data_ctrl_sc.Get=oldGet end
+                        data_ctrl_sc.Get = newGet
+                        sc_restores[#sc_restores+1] = function()
+                            if data_ctrl_sc.Get==newGet then data_ctrl_sc.Get=oldGet end
+                        end
                     end
                     local oldWeaponData = data_ctrl_sc.GetWeaponData
                     -- 武器固有フィールドは絶対に上書きしない（弾切れ・バックスタブ破損防止）
@@ -82322,26 +82355,28 @@ return function(runtime,library)
                         EquipTime=true, SwingTime=true,
                         AttackRange=true, AttackSpeed=true,
                     }
-                    local function newWeaponData(self, weapon_name)
-                        local weapon_data = oldWeaponData(self, weapon_name)
-                        if not weapon_data then return nil end
-                        local final = table.clone(weapon_data)
-                        final.Name = weapon_name  -- 常に元の武器名を維持
-                        if sc_enabled then
-                            local eq_name = resolveEqName(weapon_name, weapon_data)
-                            if eq_name and sc_equipped[eq_name] then
-                                for cosmetic_type, cosmetic_data in pairs(sc_equipped[eq_name]) do
-                                    -- コスメティック枠（Skin/Wrap/Charm）だけセット
-                                    -- 武器固有フィールドは一切触らない
-                                    final[cosmetic_type] = cosmetic_data
+                    if type(oldWeaponData) == 'function' then
+                        local function newWeaponData(self, weapon_name)
+                            local weapon_data = oldWeaponData(self, weapon_name)
+                            if not weapon_data then return nil end
+                            local final = table.clone(weapon_data)
+                            final.Name = weapon_name  -- 常に元の武器名を維持
+                            if sc_enabled then
+                                local eq_name = resolveEqName(weapon_name, weapon_data)
+                                if eq_name and sc_equipped[eq_name] then
+                                    for cosmetic_type, cosmetic_data in pairs(sc_equipped[eq_name]) do
+                                        -- コスメティック枠（Skin/Wrap/Charm）だけセット
+                                        -- 武器固有フィールドは一切触らない
+                                        final[cosmetic_type] = cosmetic_data
+                                    end
                                 end
                             end
+                            return final
                         end
-                        return final
-                    end
-                    data_ctrl_sc.GetWeaponData = newWeaponData
-                    sc_restores[#sc_restores+1] = function()
-                        if data_ctrl_sc.GetWeaponData==newWeaponData then data_ctrl_sc.GetWeaponData=oldWeaponData end
+                        data_ctrl_sc.GetWeaponData = newWeaponData
+                        sc_restores[#sc_restores+1] = function()
+                            if data_ctrl_sc.GetWeaponData==newWeaponData then data_ctrl_sc.GetWeaponData=oldWeaponData end
+                        end
                     end
                 end)
 
@@ -82403,31 +82438,34 @@ return function(runtime,library)
                         end
                     end
                     local oldNew = client_vm.new
-                    local function newReplacement(rep_data, client_item)
-                        local weapon_owner = client_item.ClientFighter and client_item.ClientFighter.Player
-                        local weapon_name = sc_current_weapon or client_item.Name
-                        local eq_name = resolveEqName(weapon_name)
-                        if sc_enabled and weapon_owner==lp and eq_name and sc_equipped[eq_name] then
-                            local data_key = rep_class_sc:ToEnum("Data")
-                            rep_data[data_key] = rep_data[data_key] or {}
-                            local eq = sc_equipped[eq_name]
-                            if eq.Skin then rep_data[data_key][rep_class_sc:ToEnum("Skin")]=eq.Skin end
-                            if eq.Wrap then rep_data[data_key][rep_class_sc:ToEnum("Wrap")]=eq.Wrap end
-                            if eq.Charm then rep_data[data_key][rep_class_sc:ToEnum("Charm")]=eq.Charm end
+                    if type(oldNew) == 'function' then
+                        local function newReplacement(rep_data, client_item)
+                            local weapon_owner = client_item and client_item.ClientFighter and client_item.ClientFighter.Player
+                            local weapon_name = sc_current_weapon or (client_item and client_item.Name)
+                            local eq_name = resolveEqName(weapon_name)
+                            if sc_enabled and weapon_owner==lp and eq_name and sc_equipped[eq_name]
+                                and type(rep_data) == 'table' then
+                                local data_key = rep_class_sc:ToEnum("Data")
+                                rep_data[data_key] = rep_data[data_key] or {}
+                                local eq = sc_equipped[eq_name]
+                                if eq.Skin then rep_data[data_key][rep_class_sc:ToEnum("Skin")]=eq.Skin end
+                                if eq.Wrap then rep_data[data_key][rep_class_sc:ToEnum("Wrap")]=eq.Wrap end
+                                if eq.Charm then rep_data[data_key][rep_class_sc:ToEnum("Charm")]=eq.Charm end
+                            end
+                            local vm_obj = oldNew(rep_data, client_item)
+                            if sc_enabled and weapon_owner==lp and eq_name and sc_equipped[eq_name]
+                                and sc_equipped[eq_name].Wrap and vm_obj and vm_obj._UpdateWrap then
+                                vm_obj:_UpdateWrap()
+                                task.delay(0.1, function()
+                                    if not vm_obj._destroyed then vm_obj:_UpdateWrap() end
+                                end)
+                            end
+                            return vm_obj
                         end
-                        local vm_obj = oldNew(rep_data, client_item)
-                        if sc_enabled and weapon_owner==lp and eq_name and sc_equipped[eq_name]
-                            and sc_equipped[eq_name].Wrap and vm_obj._UpdateWrap then
-                            vm_obj:_UpdateWrap()
-                            task.delay(0.1, function()
-                                if not vm_obj._destroyed then vm_obj:_UpdateWrap() end
-                            end)
+                        client_vm.new = newReplacement
+                        sc_restores[#sc_restores+1] = function()
+                            if client_vm.new==newReplacement then client_vm.new=oldNew end
                         end
-                        return vm_obj
-                    end
-                    client_vm.new = newReplacement
-                    sc_restores[#sc_restores+1] = function()
-                        if client_vm.new==newReplacement then client_vm.new=oldNew end
                     end
                 end)
 
@@ -82531,6 +82569,7 @@ return function(runtime,library)
 
             -- 装備処理
             local function sc_equip(weaponName, ctype, cname)
+                hookAll_sc()
                 sc_equipped[weaponName] = sc_equipped[weaponName] or {}
                 if not cname or cname=="" or cname=="None" then
                     sc_equipped[weaponName][ctype] = nil
@@ -82546,6 +82585,7 @@ return function(runtime,library)
             -- アンロード
             SC.unload = function()
                 sc_enabled = false
+                sc_hooked = false
                 for i=#sc_restores,1,-1 do pcall(sc_restores[i]) end
                 sc_restores = {}
                 for _, c in ipairs(sc_conns) do pcall(function() c:Disconnect() end) end
@@ -82555,9 +82595,11 @@ return function(runtime,library)
             end
 
             -- 起動
-            hookAll_sc()
             loadSkins_sc()
-            replicateAll_sc()
+            if next(sc_equipped) or next(sc_favorites) then
+                hookAll_sc()
+                replicateAll_sc()
+            end
 
             -- YabujinBeta UIへの統合
             -- Cosmeticsタブに "Swish Skin Changer" グループを追加
@@ -82659,6 +82701,7 @@ return function(runtime,library)
                 Default = false,
                 Callback = safe(function(value)
                     sc_unlockAll = value
+                    if value then hookAll_sc() end
                     replicateAll_sc()
                 end)
             })
@@ -82667,6 +82710,7 @@ return function(runtime,library)
                 Default = true,
                 Callback = safe(function(value)
                     sc_enabled = value
+                    if value then hookAll_sc() end
                     replicateAll_sc()
                 end)
             })
