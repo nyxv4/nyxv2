@@ -82566,11 +82566,14 @@ return function(runtime,library)
 
             local sc_weapons = sc_getWeapons()
             local sc_cosmetics = {}
+            local sc_allCosmetics = {}
             local sc_selWeapon = sc_weapons[1]
             local sc_selType = "Skin"
             local sc_selCosmetic = nil
+            local sc_page = 1
+            local SC_PAGE_SIZE = 60
 
-            local sc_wDropdown, sc_cDropdown, sc_tDropdown
+            local sc_wDropdown, sc_cDropdown, sc_tDropdown, sc_pageLabel
             local sc_searchQuery = ""
 
             local function sc_refreshCosmetics()
@@ -82585,24 +82588,36 @@ return function(runtime,library)
                             table.insert(filtered, name)
                         end
                     end
-                    sc_cosmetics = filtered
+                    sc_allCosmetics = filtered
                 else
-                    sc_cosmetics = all
+                    sc_allCosmetics = all
                 end
+
+                local pages = math.max(1, math.ceil(#sc_allCosmetics / SC_PAGE_SIZE))
+                sc_page = math.clamp(sc_page, 1, pages)
+                sc_cosmetics = {}
+                for index = (sc_page - 1) * SC_PAGE_SIZE + 1, math.min(sc_page * SC_PAGE_SIZE, #sc_allCosmetics) do
+                    table.insert(sc_cosmetics, sc_allCosmetics[index])
+                end
+
                 if sc_cDropdown then
                     sc_cDropdown:SetValues(sc_cosmetics)
                     sc_selCosmetic = sc_cosmetics[1]
                     if sc_selCosmetic then sc_cDropdown:SetValue(sc_selCosmetic) end
                 end
+                if sc_pageLabel then
+                    sc_pageLabel:SetText(("Page %d / %d · %d items"):format(sc_page, pages, #sc_allCosmetics))
+                end
             end
 
-            sc_grp:AddDropdown("SC_Weapon", {
+            sc_wDropdown = sc_grp:AddDropdown("SC_Weapon", {
                 Text = "Weapon",
                 Values = sc_weapons,
                 Default = sc_weapons[1],
                 AllowNull = true,
                 Callback = safe(function(value)
                     sc_selWeapon = value
+                    sc_page = 1
                     sc_refreshCosmetics()
                 end)
             })
@@ -82612,6 +82627,7 @@ return function(runtime,library)
                 Default = "Skin",
                 Callback = safe(function(value)
                     sc_selType = value
+                    sc_page = 1
                     sc_refreshCosmetics()
                 end)
             })
@@ -82621,6 +82637,7 @@ return function(runtime,library)
                     sc_wDropdown:SetValues(sc_weapons)
                     if sc_weapons[1] then sc_wDropdown:SetValue(sc_weapons[1]); sc_selWeapon=sc_weapons[1] end
                 end
+                sc_page = 1
                 sc_refreshCosmetics()
             end)})
             local sc_applyAll = false
@@ -82660,6 +82677,7 @@ return function(runtime,library)
                 Finished = false,
                 Callback = safe(function(value)
                     sc_searchQuery = tostring(value or "")
+                    sc_page = 1
                     sc_refreshCosmetics()
                 end)
             })
@@ -82669,6 +82687,15 @@ return function(runtime,library)
                 AllowNull = true,
                 Callback = function(value) sc_selCosmetic=value end
             })
+            sc_grpR:AddButton({Text="Previous page", Func=safe(function()
+                sc_page = math.max(1, sc_page - 1)
+                sc_refreshCosmetics()
+            end)})
+            sc_grpR:AddButton({Text="Next page", Func=safe(function()
+                sc_page += 1
+                sc_refreshCosmetics()
+            end)})
+            sc_pageLabel = sc_grpR:AddLabel("Page 1 / 1 · 0 items")
             sc_grpR:AddButton({Text="Equip", Func=safe(function()
                 assert(sc_selWeapon, "Select a weapon first")
                 assert(sc_selCosmetic, "Select a cosmetic first")
