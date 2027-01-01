@@ -10,9 +10,13 @@
 -- vm instruction budget: executor script threads die after ~15s without a
 -- yield. every specialized interpreter body below shares this counter so a
 -- long bytecode run pauses on task.wait instead of hitting the watchdog.
--- pcall keeps it safe where the thread cannot yield or task.wait is absent.
+-- the clock is only sampled every 8192 ops, so near-full speed between
+-- yields; pcall keeps it safe where the thread cannot yield or the api is
+-- absent.
 local _nyxInstr = 0
 local _nyxWait = type(task) == 'table' and task.wait or nil
+local _nyxClock = os and os.clock or nil
+local _nyxLastYield = _nyxClock and _nyxClock() or 0
 
 -- capability workaround: the 'Instance' class userdata is PluginSecurity-tagged.
 -- executors that strip thread caps after sandboxed game calls make every later
@@ -9361,9 +9365,12 @@ function Backend.createRuntime()
                                                             repeat
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if opcode >= 4 then
@@ -10005,9 +10012,12 @@ function Backend.createRuntime()
                                                             while true do
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if opcode == 1 then
@@ -10087,9 +10097,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode ~= 1 then
@@ -10155,9 +10168,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode < 5 then
@@ -10342,9 +10358,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode >= 5 then
@@ -10543,9 +10562,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode >= 2 then
@@ -10622,9 +10644,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode == 1 then
@@ -10979,9 +11004,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if not (opcode >= 5) then
@@ -11191,9 +11219,12 @@ function Backend.createRuntime()
                                                             while true do
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if not (opcode >= 10) then
@@ -12013,9 +12044,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode >= 6 then
@@ -12316,9 +12350,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if vmState[49] == vmState[45] then
@@ -12394,9 +12431,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -12515,9 +12555,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode < 4 then
@@ -12633,9 +12676,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -12698,9 +12744,12 @@ function Backend.createRuntime()
                                                             repeat
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if opcode == 1 then
@@ -12777,9 +12826,12 @@ function Backend.createRuntime()
                                                             repeat
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if opcode ~= 1 then
@@ -12838,9 +12890,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode < 2) then
@@ -13083,9 +13138,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode < 7) then
@@ -13418,9 +13476,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode == 1 then
@@ -13822,9 +13883,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode >= 2) then
@@ -13977,9 +14041,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode < 2 then
@@ -14151,9 +14218,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[45] == vmState[53] then
@@ -14211,9 +14281,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode < 2 then
@@ -14598,9 +14671,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 5) then
@@ -14805,9 +14881,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -14870,9 +14949,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 2) then
@@ -14996,9 +15078,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 2 then
@@ -15151,9 +15236,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -15250,9 +15338,12 @@ function Backend.createRuntime()
                                                             while true do
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if vmState[32] == vmState[42] then
@@ -15971,9 +16062,12 @@ function Backend.createRuntime()
                                                                 while true do
                                                                     local opcode = opcodes[pc]
                                                                     _nyxInstr += 1
-                                                                    if _nyxInstr >= 50000 then
+                                                                    if _nyxInstr >= 8192 then
                                                                         _nyxInstr = 0
-                                                                        pcall(_nyxWait)
+                                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                            _nyxLastYield = _nyxClock()
+                                                                            pcall(_nyxWait)
+                                                                        end
                                                                     end
 
                                                                     if opcode >= 29 then
@@ -17773,9 +17867,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode ~= 1 then
@@ -17976,9 +18073,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode == 1 then
@@ -18099,9 +18199,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode < 10 then
@@ -18848,9 +18951,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode >= 4 then
@@ -19001,9 +19107,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -19050,9 +19159,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode < 2 then
@@ -19203,9 +19315,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode < 2 then
@@ -20242,9 +20357,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -20317,9 +20435,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[6] == vmState[7] then
@@ -20521,9 +20642,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -20603,9 +20727,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode >= 6 then
@@ -20757,9 +20884,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 4 then
@@ -20975,9 +21105,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if not (opcode >= 11) then
@@ -21870,9 +22003,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if vmState[51] == v then
@@ -22019,9 +22155,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode < 7 then
@@ -22444,9 +22583,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[50] == vmState[45] then
@@ -26459,9 +26601,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode >= 9 then
@@ -27279,9 +27424,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[49] == vmState[2] then
@@ -27373,9 +27521,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[54] == vmState[13] then
@@ -27471,9 +27622,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 2) then
@@ -27611,9 +27765,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 5 then
@@ -27805,9 +27962,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 2 then
@@ -28000,9 +28160,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -28240,9 +28403,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode == 1 then
@@ -28309,9 +28475,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode < 4) then
@@ -29842,9 +30011,12 @@ function Backend.createRuntime()
                                                             while true do
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if opcode >= 3 then
@@ -30066,9 +30238,12 @@ function Backend.createRuntime()
                                                             while true do
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if not (opcode >= 11) then
@@ -30791,9 +30966,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if vmState[49] ~= vmState[43] then
@@ -30912,9 +31090,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode >= 27 then
@@ -32186,9 +32367,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode >= 3 then
@@ -32276,9 +32460,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode == 1 then
@@ -32574,9 +32761,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode >= 4) then
@@ -32671,9 +32861,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode == 1 then
@@ -32725,9 +32918,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if not (opcode >= 7) then
@@ -33069,9 +33265,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -33189,9 +33388,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if vmState[26] == vmState[6] then
@@ -33289,9 +33491,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode == 1 then
@@ -33357,9 +33562,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode >= 11) then
@@ -33774,9 +33982,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -33843,9 +34054,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode >= 2) then
@@ -33898,9 +34112,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if vmState[26] == vmState[5] then
@@ -34171,9 +34388,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -35435,9 +35655,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -35966,9 +36189,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -36094,9 +36320,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[27] == vmState[13] then
@@ -36160,9 +36389,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 6 then
@@ -36361,9 +36593,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -36441,9 +36676,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode >= 2 then
@@ -36529,9 +36767,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -36582,9 +36823,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode == 1 then
@@ -36698,9 +36942,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode >= 3 then
@@ -36928,9 +37175,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode == 1 then
@@ -36973,9 +37223,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode == 1 then
@@ -37060,9 +37313,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode < 2) then
@@ -39948,9 +40204,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -40001,9 +40260,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 3) then
@@ -40115,9 +40377,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode >= 4 then
@@ -40268,9 +40533,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode >= 2) then
@@ -40429,9 +40697,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -43207,9 +43478,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[3] == vmState[5] then
@@ -43268,9 +43542,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode == 1 then
@@ -43325,9 +43602,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 9 then
@@ -43658,9 +43938,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode < 2) then
@@ -43753,9 +44036,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode == 1 then
@@ -43819,9 +44105,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode >= 7) then
@@ -44175,9 +44464,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode >= 2) then
@@ -44487,9 +44779,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -44576,9 +44871,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode < 3 then
@@ -44872,9 +45170,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -44922,9 +45223,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode < 17) then
@@ -45703,9 +46007,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode >= 2) then
@@ -45972,9 +46279,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode == 1 then
@@ -46265,9 +46575,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode < 2) then
@@ -46650,9 +46963,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode == 1 then
@@ -46710,9 +47026,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode >= 2) then
@@ -46964,9 +47283,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 7) then
@@ -47457,9 +47779,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 6 then
@@ -47735,9 +48060,12 @@ function Backend.createRuntime()
                                     repeat
                                         local opcode = opcodes[pc]
                                         _nyxInstr += 1
-                                        if _nyxInstr >= 50000 then
+                                        if _nyxInstr >= 8192 then
                                             _nyxInstr = 0
-                                            pcall(_nyxWait)
+                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                _nyxLastYield = _nyxClock()
+                                                pcall(_nyxWait)
+                                            end
                                         end
 
                                         if opcode ~= 1 then
@@ -47807,9 +48135,12 @@ function Backend.createRuntime()
                                     repeat
                                         local opcode = opcodes[pc]
                                         _nyxInstr += 1
-                                        if _nyxInstr >= 50000 then
+                                        if _nyxInstr >= 8192 then
                                             _nyxInstr = 0
-                                            pcall(_nyxWait)
+                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                _nyxLastYield = _nyxClock()
+                                                pcall(_nyxWait)
+                                            end
                                         end
 
                                         if v ~= vmState[55] then
@@ -47907,9 +48238,12 @@ function Backend.createRuntime()
                                     repeat
                                         local opcode = opcodes[pc]
                                         _nyxInstr += 1
-                                        if _nyxInstr >= 50000 then
+                                        if _nyxInstr >= 8192 then
                                             _nyxInstr = 0
-                                            pcall(_nyxWait)
+                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                _nyxLastYield = _nyxClock()
+                                                pcall(_nyxWait)
+                                            end
                                         end
 
                                         if opcode ~= 1 then
@@ -48010,9 +48344,12 @@ function Backend.createRuntime()
                                                             repeat
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if opcode >= 8 then
@@ -48905,9 +49242,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if vmState[54] == H then
@@ -49100,9 +49440,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -49232,9 +49575,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if vmState[42] == vmState[45] then
@@ -49493,9 +49839,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode >= 6 then
@@ -49713,9 +50062,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode == 1 then
@@ -49761,9 +50113,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode >= 3 then
@@ -50112,9 +50467,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[26] ~= C then
@@ -50246,9 +50604,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode >= 2) then
@@ -50487,9 +50848,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 4) then
@@ -53158,9 +53522,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -53418,9 +53785,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -53502,9 +53872,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 2 then
@@ -53585,9 +53958,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if vmState[13] == vmState[43] then
@@ -54045,9 +54421,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode >= 4) then
@@ -54210,9 +54589,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 3) then
@@ -54400,9 +54782,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode >= 2) then
@@ -54474,9 +54859,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -54627,9 +55015,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -54682,9 +55073,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode == 1 then
@@ -54751,9 +55145,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -54799,9 +55196,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode >= 20) then
@@ -55835,9 +56235,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -55911,9 +56314,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode >= 9) then
@@ -57147,9 +57553,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode >= 2) then
@@ -57252,9 +57661,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode == 1 then
@@ -57304,9 +57716,12 @@ function Backend.createRuntime()
                                         repeat
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode >= 2) then
@@ -58311,9 +58726,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -58364,9 +58782,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -58411,9 +58832,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -58474,9 +58898,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode < 3 then
@@ -58733,9 +59160,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -58844,9 +59274,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode == 1 then
@@ -58897,9 +59330,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 2 then
@@ -59006,9 +59442,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode < 6) then
@@ -59354,9 +59793,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[55] == vmState[13] then
@@ -59480,9 +59922,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode == 1 then
@@ -59603,9 +60048,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[39] == vmState[2] then
@@ -59855,9 +60303,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -59908,9 +60359,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode < 3 then
@@ -60019,9 +60473,12 @@ function Backend.createRuntime()
                                         repeat
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if vmState[52] ~= g then
@@ -60208,9 +60665,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[42] == vmState[45] then
@@ -60284,9 +60744,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 6) then
@@ -60594,9 +61057,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode >= 8) then
@@ -64217,9 +64683,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 4 then
@@ -64364,9 +64833,12 @@ function Backend.createRuntime()
                                         repeat
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode ~= 1 then
@@ -64427,9 +64899,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode == 1 then
@@ -64505,9 +64980,12 @@ function Backend.createRuntime()
                                         repeat
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if vmState[13] == vmState[48] then
@@ -64574,9 +65052,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -64639,9 +65120,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[27] ~= vmState[6] then
@@ -64786,9 +65270,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode < 4) then
@@ -64944,9 +65431,12 @@ function Backend.createRuntime()
                                         repeat
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if vmState[5] ~= vmState[43] then
@@ -65129,9 +65619,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode >= 3) then
@@ -65377,9 +65870,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -65445,9 +65941,12 @@ function Backend.createRuntime()
                                     repeat
                                         local opcode = opcodes[pc]
                                         _nyxInstr += 1
-                                        if _nyxInstr >= 50000 then
+                                        if _nyxInstr >= 8192 then
                                             _nyxInstr = 0
-                                            pcall(_nyxWait)
+                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                _nyxLastYield = _nyxClock()
+                                                pcall(_nyxWait)
+                                            end
                                         end
 
                                         if opcode >= 2 then
@@ -65596,9 +66095,12 @@ function Backend.createRuntime()
                                                             while true do
                                                                 local opcode = opcodes[pc]
                                                                 _nyxInstr += 1
-                                                                if _nyxInstr >= 50000 then
+                                                                if _nyxInstr >= 8192 then
                                                                     _nyxInstr = 0
-                                                                    pcall(_nyxWait)
+                                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                        _nyxLastYield = _nyxClock()
+                                                                        pcall(_nyxWait)
+                                                                    end
                                                                 end
 
                                                                 if opcode < 5 then
@@ -65895,9 +66397,12 @@ function Backend.createRuntime()
                                                                 while true do
                                                                     local opcode = opcodes[pc]
                                                                     _nyxInstr += 1
-                                                                    if _nyxInstr >= 50000 then
+                                                                    if _nyxInstr >= 8192 then
                                                                         _nyxInstr = 0
-                                                                        pcall(_nyxWait)
+                                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                            _nyxLastYield = _nyxClock()
+                                                                            pcall(_nyxWait)
+                                                                        end
                                                                     end
 
                                                                     if vmState[36] == vmState[2] then
@@ -65971,9 +66476,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if not (opcode < 16) then
@@ -66635,9 +67143,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode ~= 1 then
@@ -66698,9 +67209,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -66749,9 +67263,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode == 1 then
@@ -66830,9 +67347,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode >= 5) then
@@ -67023,9 +67543,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if vmState[47] == vmState[13] then
@@ -67805,9 +68328,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode ~= 1 then
@@ -67999,9 +68525,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode >= 5) then
@@ -68466,9 +68995,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode < 3) then
@@ -68616,9 +69148,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if vmState[7] == vmState[27] then
@@ -68889,9 +69424,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode == 1 then
@@ -68966,9 +69504,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 2) then
@@ -69247,9 +69788,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if vmState[7] == vmState[49] then
@@ -69707,9 +70251,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if vmState[7] == vmState[33] then
@@ -70335,9 +70882,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode >= 5 then
@@ -73483,9 +74033,12 @@ function Backend.createRuntime()
                                                                 repeat
                                                                     local opcode = opcodes[pc]
                                                                     _nyxInstr += 1
-                                                                    if _nyxInstr >= 50000 then
+                                                                    if _nyxInstr >= 8192 then
                                                                         _nyxInstr = 0
-                                                                        pcall(_nyxWait)
+                                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                            _nyxLastYield = _nyxClock()
+                                                                            pcall(_nyxWait)
+                                                                        end
                                                                     end
 
                                                                     if not (opcode >= 3) then
@@ -73594,9 +74147,12 @@ function Backend.createRuntime()
                                                                 while true do
                                                                     local opcode = opcodes[pc]
                                                                     _nyxInstr += 1
-                                                                    if _nyxInstr >= 50000 then
+                                                                    if _nyxInstr >= 8192 then
                                                                         _nyxInstr = 0
-                                                                        pcall(_nyxWait)
+                                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                            _nyxLastYield = _nyxClock()
+                                                                            pcall(_nyxWait)
+                                                                        end
                                                                     end
 
                                                                     if not (opcode < 2) then
@@ -73798,9 +74354,12 @@ function Backend.createRuntime()
                                                         while true do
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode == 1 then
@@ -73870,9 +74429,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode >= 2 then
@@ -73988,9 +74550,12 @@ function Backend.createRuntime()
                                                         repeat
                                                             local opcode = opcodes[pc]
                                                             _nyxInstr += 1
-                                                            if _nyxInstr >= 50000 then
+                                                            if _nyxInstr >= 8192 then
                                                                 _nyxInstr = 0
-                                                                pcall(_nyxWait)
+                                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                    _nyxLastYield = _nyxClock()
+                                                                    pcall(_nyxWait)
+                                                                end
                                                             end
 
                                                             if opcode ~= 1 then
@@ -74099,9 +74664,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode >= 8 then
@@ -74965,9 +75533,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if vmState[6] ~= vmState[51] then
@@ -79674,9 +80245,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -79771,9 +80345,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[28] == vmState[45] then
@@ -79901,9 +80478,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[45] == vmState[3] then
@@ -80493,9 +81073,12 @@ function Backend.createRuntime()
                                                     repeat
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode ~= 1 then
@@ -80546,9 +81129,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if not (opcode >= 2) then
@@ -80738,9 +81324,12 @@ function Backend.createRuntime()
                                                     while true do
                                                         local opcode = opcodes[pc]
                                                         _nyxInstr += 1
-                                                        if _nyxInstr >= 50000 then
+                                                        if _nyxInstr >= 8192 then
                                                             _nyxInstr = 0
-                                                            pcall(_nyxWait)
+                                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                                _nyxLastYield = _nyxClock()
+                                                                pcall(_nyxWait)
+                                                            end
                                                         end
 
                                                         if opcode >= 2 then
@@ -80833,9 +81422,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if vmState[43] == vmState[38] then
@@ -80896,9 +81488,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode >= 2 then
@@ -81326,9 +81921,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 6 then
@@ -81717,9 +82315,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -81782,9 +82383,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode < 3) then
@@ -81881,9 +82485,12 @@ function Backend.createRuntime()
                                                 repeat
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode < 2 then
@@ -82112,9 +82719,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[47] ~= vmState[2] then
@@ -82435,9 +83045,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 3 then
@@ -82501,9 +83114,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode < 2 then
@@ -82639,9 +83255,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode < 2) then
@@ -82835,9 +83454,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -82926,9 +83548,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if not (opcode >= 7) then
@@ -83708,9 +84333,12 @@ function Backend.createRuntime()
                                                 while true do
                                                     local opcode = opcodes[pc]
                                                     _nyxInstr += 1
-                                                    if _nyxInstr >= 50000 then
+                                                    if _nyxInstr >= 8192 then
                                                         _nyxInstr = 0
-                                                        pcall(_nyxWait)
+                                                        if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                            _nyxLastYield = _nyxClock()
+                                                            pcall(_nyxWait)
+                                                        end
                                                     end
 
                                                     if opcode ~= 1 then
@@ -83756,9 +84384,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode >= 16 then
@@ -85028,9 +85659,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if opcode ~= 1 then
@@ -85161,9 +85795,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[53] == vmState[7] then
@@ -85555,9 +86192,12 @@ function Backend.createRuntime()
                                             repeat
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[3] ~= vmState[7] then
@@ -85624,9 +86264,12 @@ function Backend.createRuntime()
                                         repeat
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode >= 4) then
@@ -85913,9 +86556,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if vmState[36] ~= vmState[5] then
@@ -86074,9 +86720,12 @@ function Backend.createRuntime()
                                             while true do
                                                 local opcode = opcodes[pc]
                                                 _nyxInstr += 1
-                                                if _nyxInstr >= 50000 then
+                                                if _nyxInstr >= 8192 then
                                                     _nyxInstr = 0
-                                                    pcall(_nyxWait)
+                                                    if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                        _nyxLastYield = _nyxClock()
+                                                        pcall(_nyxWait)
+                                                    end
                                                 end
 
                                                 if not (opcode < 2) then
@@ -86237,9 +86886,12 @@ function Backend.createRuntime()
                                         repeat
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if not (opcode < 4) then
@@ -86438,9 +87090,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode ~= 1 then
@@ -86481,9 +87136,12 @@ function Backend.createRuntime()
                                         while true do
                                             local opcode = opcodes[pc]
                                             _nyxInstr += 1
-                                            if _nyxInstr >= 50000 then
+                                            if _nyxInstr >= 8192 then
                                                 _nyxInstr = 0
-                                                pcall(_nyxWait)
+                                                if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                    _nyxLastYield = _nyxClock()
+                                                    pcall(_nyxWait)
+                                                end
                                             end
 
                                             if opcode >= 2 then
@@ -86765,9 +87423,12 @@ function Backend.createRuntime()
                                     repeat
                                         local opcode = opcodes[pc]
                                         _nyxInstr += 1
-                                        if _nyxInstr >= 50000 then
+                                        if _nyxInstr >= 8192 then
                                             _nyxInstr = 0
-                                            pcall(_nyxWait)
+                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                _nyxLastYield = _nyxClock()
+                                                pcall(_nyxWait)
+                                            end
                                         end
 
                                         if opcode >= 3 then
@@ -86934,9 +87595,12 @@ function Backend.createRuntime()
                                     while true do
                                         local opcode = opcodes[pc]
                                         _nyxInstr += 1
-                                        if _nyxInstr >= 50000 then
+                                        if _nyxInstr >= 8192 then
                                             _nyxInstr = 0
-                                            pcall(_nyxWait)
+                                            if _nyxClock and _nyxClock() - _nyxLastYield >= 4 then
+                                                _nyxLastYield = _nyxClock()
+                                                pcall(_nyxWait)
+                                            end
                                         end
 
                                         if N == vmState[26] then

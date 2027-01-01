@@ -80,6 +80,12 @@ if likelyRivals and not getgenv().NyxReplicateDrain then
 	end
 end
 
+local nyxLastStatus
+local function nyxStatus(msg)
+	nyxLastStatus = tostring(msg)
+	print('[nyx] ' .. nyxLastStatus)
+end
+
 if likelyRivals and not getgenv().NyxConsoleGuard then
 	getgenv().NyxConsoleGuard = true
 	local logService = game:GetService('LogService')
@@ -94,6 +100,8 @@ if likelyRivals and not getgenv().NyxConsoleGuard then
 	local clearing = false
 	local function noisy(message)
 		message = tostring(message)
+		-- our own reprints must never count as noise or clear() loops forever
+		if message:sub(1, 6) == '[nyx] ' then return false end
 		if message:find('LocalScript3', 1, true)
 			and (message:find('LPH:', 1, true) or message:find('ReplicatedFirst', 1, true)) then
 			return true
@@ -105,6 +113,9 @@ if likelyRivals and not getgenv().NyxConsoleGuard then
 	end
 	local function clear()
 		pcall(function() logService:ClearOutput() end)
+		-- ClearOutput wipes everything, including our own status lines -
+		-- reprint the last one so the console always shows the latest state
+		if nyxLastStatus then print('[nyx] ' .. nyxLastStatus) end
 	end
 	local function clearSoon()
 		if clearing then return end
@@ -440,6 +451,7 @@ local function loadTarget()
 	end)
 end
 
+nyxStatus('loading ' .. build .. '...')
 local okBoot, errBoot = loadTarget()
 if not okBoot then
 	-- a truncated/corrupt cached download survives forever otherwise -
@@ -457,9 +469,10 @@ if okBoot and build == 'UE' then
 end
 
 if not okBoot then
+	nyxLastStatus = 'failed to boot: ' .. tostring(errBoot)
 	warn('[nyx] failed to boot: ' .. tostring(errBoot))
 else
-	print('[nyx] ' .. build .. ' booted')
+	nyxStatus(build .. ' booted')
 end
 
 --//=================================\\--
