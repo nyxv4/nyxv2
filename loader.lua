@@ -1,45 +1,132 @@
+--//=================================\\--
+--||      Early console guards       ||--
+--\\=================================//--
+--
+-- Run these before IsLoaded: the game can spam Clouds, Replicate and
+-- MaterialService messages while the map is still streaming in. These
+-- guards are build-agnostic, so UE and Yabujin inherit the same fixes.
+
+local likelyRivals = game.GameId == 6035872082 or game.GameId == 0
+if likelyRivals and not getgenv().NyxCloudGuardV2 then
+	getgenv().NyxCloudGuardV2 = true
+	local watched = {}
+	local guard
+	local function enforceClouds()
+		local terrain = workspace:FindFirstChildOfClass('Terrain')
+		if not terrain then return end
+		local active
+		for _, inst in terrain:GetChildren() do
+			if inst.ClassName == 'Clouds' and inst.Enabled then
+				active = inst
+				break
+			end
+		end
+		local ok, descendants = pcall(function() return game:GetDescendants() end)
+		if not ok or type(descendants) ~= 'table' then return end
+		for _, inst in descendants do
+			if inst.ClassName == 'Clouds' then
+				if not watched[inst] then guard(inst) end
+				if inst.Parent ~= terrain then
+					pcall(function() inst.Parent = terrain end)
+				end
+				if inst.Enabled then
+					if not active then
+						active = inst
+					elseif inst ~= active then
+						pcall(function() inst.Enabled = false end)
+					end
+				end
+			end
+		end
+	end
+	guard = function(inst)
+		if inst.ClassName ~= 'Clouds' or watched[inst] then return end
+		watched[inst] = true
+		inst.AncestryChanged:Connect(function() task.defer(enforceClouds) end)
+		inst.Destroying:Connect(function() watched[inst] = nil end)
+		task.defer(enforceClouds)
+	end
+	game.DescendantAdded:Connect(guard)
+	task.defer(enforceClouds)
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			enforceClouds()
+		end
+	end)
+end
+
+if likelyRivals and not getgenv().NyxReplicateDrain then
+	getgenv().NyxReplicateDrain = true
+	local drained = setmetatable({}, {__mode = 'k'})
+	local function isFighterReplicate(inst)
+		local fighter = inst.Parent
+		local replication = fighter and fighter.Parent
+		local remotes = replication and replication.Parent
+		return inst:IsA('RemoteEvent') and inst.Name == 'Replicate'
+			and fighter and fighter.Name == 'Fighter'
+			and replication and replication.Name == 'Replication'
+			and remotes and remotes.Name == 'Remotes'
+			and remotes.Parent == game:GetService('ReplicatedStorage')
+	end
+	local function drain(inst)
+		if not isFighterReplicate(inst) or drained[inst] then return end
+		drained[inst] = inst.OnClientEvent:Connect(function() end)
+	end
+	game.DescendantAdded:Connect(function(inst)
+		if inst:IsA('RemoteEvent') then drain(inst) end
+	end)
+	local ok, descendants = pcall(function() return game:GetDescendants() end)
+	if ok and type(descendants) == 'table' then
+		for _, inst in descendants do
+			if inst:IsA('RemoteEvent') then drain(inst) end
+		end
+	end
+end
+
+if likelyRivals and not getgenv().NyxConsoleGuard then
+	getgenv().NyxConsoleGuard = true
+	local logService = game:GetService('LogService')
+	local noise = {
+		'Cloud instance must exist under Terrain node in workspace to be visible',
+		'Remote event invocation queue exhausted for ReplicatedStorage.Remotes.Replication.Fighter.Replicate',
+		'Remote event invocation discarded for ReplicatedStorage.Remotes.Replication.Fighter.Replicate',
+		'Failed to load MaterialService.',
+		'PBR textures may not be visible in game.',
+	}
+	local clearing = false
+	local function noisy(message)
+		message = tostring(message)
+		for _, text in noise do
+			if message:find(text, 1, true) then return true end
+		end
+		return false
+	end
+	local function clear()
+		pcall(function() logService:ClearOutput() end)
+	end
+	local function clearSoon()
+		if clearing then return end
+		clearing = true
+		task.defer(function()
+			clearing = false
+			clear()
+		end)
+	end
+	pcall(function()
+		logService.MessageOut:Connect(function(message)
+			if noisy(message) then clearSoon() end
+		end)
+	end)
+	clear()
+end
+
 repeat task.wait() until game:IsLoaded()
 
 -- only boot inside Rivals (universe 6035872082) - leaving the game and
 -- joining anything else must not inject
 if game.GameId ~= 6035872082 then
 	return warn('[nyx] not rivals - skipping inject')
-end
-
---//=================================\\--
---||   Clouds parenting watchdog     ||--
---\\=================================//--
---
--- Clouds only render under workspace.Terrain; anywhere else Roblox warns
--- every frame ('Cloud instance must exist under Terrain node in
--- workspace to be visible'). One guard per session: any Clouds that
--- appears inside the workspace/Lighting trees gets moved to Terrain.
-
-if not getgenv().NyxCloudGuard then
-	getgenv().NyxCloudGuard = true
-	local lighting = game:GetService('Lighting')
-	local watched = {}
-	local function enforce(inst)
-		if inst.Parent and inst.Parent ~= workspace.Terrain
-			and (inst:IsDescendantOf(workspace) or inst:IsDescendantOf(lighting)) then
-			pcall(function() inst.Parent = workspace.Terrain end)
-		end
-	end
-	local function guard(inst)
-		if inst.ClassName ~= 'Clouds' or watched[inst] then return end
-		watched[inst] = true
-		inst.AncestryChanged:Connect(function() enforce(inst) end)
-		inst.Destroying:Connect(function() watched[inst] = nil end)
-		enforce(inst)
-	end
-	game.DescendantAdded:Connect(guard)
-	for _, inst in game:GetDescendants() do pcall(guard, inst) end
-	task.spawn(function()
-		while true do
-			task.wait(5)
-			for _, inst in game:GetDescendants() do pcall(guard, inst) end
-		end
-	end)
 end
 
 --//=================================\\--
