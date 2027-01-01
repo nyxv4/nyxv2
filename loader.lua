@@ -150,6 +150,13 @@ local AutoLoad = true -- writes an autoexec stub so the script re-injects on eve
 local isAuto = getgenv().__NyxAuto == true
 getgenv().__NyxAuto = nil
 
+local ueStateKeys = {'Options', 'Toggles', 'UE_LOADED', 'Unnamed Enhancements - discord.gg/enhancements'}
+local function clearUeState()
+	for _, key in ueStateKeys do
+		getgenv()[key] = nil
+	end
+end
+
 local function unloadBuilds()
 	for _, key in {'YabujinRecovered', 'KiciaRebuild', 'NyxRuntime', 'Library', 'SaveManager', 'ThemeManager', 'ObsidianThemeManager'} do
 		pcall(function()
@@ -158,6 +165,7 @@ local function unloadBuilds()
 		end)
 		getgenv()[key] = nil
 	end
+	clearUeState()
 	local hui
 	pcall(function() hui = (gethui and gethui()) or game:GetService('CoreGui') end)
 	if hui then
@@ -395,6 +403,8 @@ getgenv().NyxBuild = build
 local target, chunk = Folder..'/src/ue.lua', 'nyx-ue'
 if build == 'Yabujin' then
 	target, chunk = Folder..'/src/yabujin.lua', 'nyx-yabujin'
+else
+	clearUeState()
 end
 
 local function loadTarget()
@@ -415,6 +425,14 @@ if not okBoot then
 	-- drop it and refetch once before giving up
 	pcall(function() delfile(target) end)
 	okBoot, errBoot = loadTarget()
+end
+
+if okBoot and build == 'UE' then
+	local runtime = getgenv().NyxRuntime
+	if type(runtime) == 'table' and (runtime.error ~= nil or runtime.status == 'error' or runtime.stopped == true) then
+		okBoot = false
+		errBoot = runtime.error or runtime.status or 'UE stopped during boot'
+	end
 end
 
 if not okBoot then
